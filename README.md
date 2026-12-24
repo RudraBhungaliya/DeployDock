@@ -1,8 +1,20 @@
+<div align="center">
+
 # DeployDock
 
-> A distributed deployment platform. Deploy static sites, Next.js applications, and Node.js backends directly from GitHub with automated builds, live streaming logs, and custom HTTPS subdomains.
+**Self-hosted GitHub-to-AWS deployment engine for static sites, full-stack Next.js applications, and Node.js backends.**
 
-![Architecture Diagram](./architecture.png)
+Automated Fargate builds · Real-time Socket.IO logs · Private S3 & native Lambda Web Functions · Wildcard HTTPS subdomains
+
+</div>
+
+---
+
+## Overview
+
+DeployDock provides a complete, self-hosted PaaS control plane that connects to selected GitHub repositories, builds applications inside ephemeral **AWS ECS Fargate** containers, and serves production workloads via **private Amazon S3** and **AWS Lambda Web Functions** behind **Cloudflare** and **Caddy** wildcard TLS.
+
+![DeployDock System Architecture](./architecture.png)
 
 ---
 
@@ -25,12 +37,26 @@
 
 ### How It Works
 
-```text
-Developer / GitHub push -> API Server -> Kafka -> Deployment Worker -> ECS Fargate
-                                                                        |
-                                                        Build -> S3 / Web Function
+```mermaid
+flowchart TB
+    subgraph Control["Control Plane & Build Pipeline"]
+        direction LR
+        GH["Developer / GitHub Push"] --> API["API Server"]
+        API --> Kafka["Kafka"]
+        Kafka --> Worker["Deployment Worker"]
+        Worker --> Fargate["ECS Fargate (Go Build)"]
+        Fargate --> S3["Private S3"]
+        Fargate --> Lambda["Lambda Web Function"]
+    end
 
-Website Visitor -> Cloudflare -> Caddy -> Application Proxy -> S3 / Web Function
+    subgraph Edge["Visitor Request Path"]
+        direction LR
+        Visitor["Website Visitor"] --> CF["Cloudflare"]
+        CF --> Caddy["Caddy (Wildcard TLS)"]
+        Caddy --> Proxy["Application Proxy (SigV4)"]
+        Proxy --> S3
+        Proxy --> Lambda
+    end
 ```
 
 | Step | Description |
@@ -196,46 +222,43 @@ Caddy obtains and renews wildcard certificates through the **Cloudflare DNS-01 c
 
 ### Deployment Flow
 
-```text
-Dashboard: deploy                 GitHub: push to configured branch
-        |                                      |
-        +------------- API Server <------------+
-                            |
-                    MongoDB deployment outbox
-                            |
-                          Kafka
-                            |
-                    Deployment Worker
-                            |
-                    ECS Fargate build task
-                       /           \
-                  Private S3    Web Function
-                       \           /
-                    Verify result + health
-                            |
-                    Promote live deployment
+```mermaid
+flowchart TD
+    D["Dashboard: manual deploy"] --> API["API Server"]
+    G["GitHub: signed push webhook"] --> API
+    API --> Outbox[("MongoDB Deployment Outbox")]
+    Outbox -->|"Outbox publisher"| Kafka["Apache Kafka"]
+    Kafka --> Worker["Deployment Worker"]
+    Worker -->|"Idempotent RunTask + 1-time clone auth"| Fargate["ECS Fargate Build Task"]
+    Fargate --> S3["Private S3 (Static assets + result.json)"]
+    Fargate --> Web["Lambda Web Function (ARM64 Node 24)"]
+    S3 --> Verify["API verifies result.json + health check"]
+    Web --> Verify
+    Verify --> Promote["Atomic live deployment promotion"]
 ```
 
 GitHub sends push webhooks to the API, which verifies the signature and evaluates the project's auto-deploy settings. GitHub does not publish directly to Kafka.
 
 ### Build Log Flow
 
-```text
-Build stdout / stderr -> Redis -> Logs Service -> Socket.IO -> Dashboard
-         |
-         +------------> S3 build log archive
+```mermaid
+flowchart LR
+    Proc["Build stdout / stderr (redacted)"] -->|"200ms batched flush"| Redis[("Redis Pub/Sub + 24h history")]
+    Redis -->|"JWT + ownership check"| Logs["Logs Service (Socket.IO)"]
+    Logs --> Dashboard["Dashboard Live Terminal"]
+    Proc -->|"20 MiB cap"| S3[("S3 Build Log Archive")]
 ```
 
 ### Serving Flow
 
-```text
-Visitor -> Cloudflare -> Caddy -> Application Proxy
-                                      |
-                              Find active deployment
-                                  /          \
-                           Static request   Server request
-                                  |                |
-                             Private S3      Web Function
+```mermaid
+flowchart TD
+    Visitor["Visitor (*.deploydock.dev)"] --> CF["Cloudflare Edge"]
+    CF --> Caddy["Caddy (Wildcard TLS)"]
+    Caddy --> Proxy["Application Reverse Proxy"]
+    Proxy --> Resolve["Resolve active deployment (MongoDB)"]
+    Resolve -->|"Static / SPA / _next/static/*"| S3[("Private Amazon S3")]
+    Resolve -->|"SSR / API / Server Actions"| Web["Lambda Web Function (IAM SigV4 HTTPS)"]
 ```
 
 Cacheable static responses can be served from Cloudflare's edge. A build switches traffic only after its result is verified. A failed build keeps the previous healthy deployment live.
@@ -370,6 +393,15 @@ npm run preview
 ```
 
 Open `http://127.0.0.1:3201`. This uses an in-memory preview API, sample projects, and simulated build logs. It does not create real deployments.
+
+---
+
+## Security & Reliability
+
+- **Transactional Outbox & Idempotent Dispatch**: Deployment records act as a durable outbox in MongoDB before Kafka publication; Fargate `RunTask` persists its request and `clientToken` to prevent duplicate build containers on retry.
+- **Zero-Secret Build Containers**: Build tasks receive no API, AWS VM, or Cloudflare credentials. Source checkout redeems a single-use, 20-minute HTTPS authorization for a scoped, read-only GitHub installation token.
+- **Zero-Trust Promotion**: Worker callbacks act strictly as wake-up signals. The API reads and validates `result.json` directly from private S3 via IAM before promoting `currentDeployment`, keeping the last healthy site live if a build fails.
+- **IAM-Authenticated Runtimes**: Lambda Web Functions deploy with `IAM` auth and are invoked over HTTPS signed with AWS Signature Version 4 (`@smithy/signature-v4`), with `/.deploydock/health` verified before traffic cutover.
 
 ---
 
