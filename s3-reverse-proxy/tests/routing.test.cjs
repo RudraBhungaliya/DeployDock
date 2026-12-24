@@ -5,7 +5,7 @@ const { Readable } = require('node:stream')
 const { createApp } = require('../dist/app')
 const { viewerHeaders } = require('../dist/web')
 
-const runtime = { target: 'nextjs-web', region: 'ap-south-1', functionName: 'lp-demo-deployment-web', endpointUrl: 'https://abcd.b7t.lambda-web.ap-south-1.on.aws', staticPrefixes: ['/_next/static/'] }
+const runtime = { target: 'nextjs-web', region: 'ap-south-1', functionName: 'dd-demo-deployment-web', endpointUrl: 'https://abcd.b7t.lambda-web.ap-south-1.on.aws', staticPrefixes: ['/_next/static/'] }
 function setup(t, overrides = {}) {
   const calls = { assets: [], forwards: [] }
   const deps = {

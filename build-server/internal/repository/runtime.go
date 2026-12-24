@@ -43,7 +43,7 @@ func FunctionName(project, deployment string) string {
 		project = project[:20]
 	}
 	h := sha256.Sum256([]byte(deployment))
-	return "lp-" + strings.TrimRight(project, "-") + "-" + hex.EncodeToString(h[:6]) + "-web"
+	return "dd-" + strings.TrimRight(project, "-") + "-" + hex.EncodeToString(h[:6]) + "-web"
 }
 func ZipDirectory(root, dest string, maxBytes int64) error {
 	f, err := os.Create(dest)

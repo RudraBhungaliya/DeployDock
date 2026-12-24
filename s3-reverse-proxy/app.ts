@@ -72,7 +72,7 @@ export function createApp(deps: ProxyDependencies) {
                 return asset.body.pipe(res)
             }
             if (!runtime?.endpointUrl || !runtime.region || !validWebEndpoint(runtime.endpointUrl, runtime.region) ||
-                !/^lp-[a-z0-9-]+-web$/.test(runtime.functionName || '')) return res.status(503).send('Web Function is not configured')
+                !/^dd-[a-z0-9-]+-web$/.test(runtime.functionName || '')) return res.status(503).send('Web Function is not configured')
             await deps.forward(runtime, req, res)
         } catch (error: any) {
             if (res.headersSent) return res.destroy()

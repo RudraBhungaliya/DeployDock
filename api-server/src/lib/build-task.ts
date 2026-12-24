@@ -59,7 +59,7 @@ export async function triggerBuildTask(project: any, deployment: any, sourceAuth
         if (!request) {
             request = {
                 cluster, taskDefinition, launchType: 'FARGATE', platformVersion: '1.4.0',
-                clientToken: deployment._id.toString(), startedBy: `lp-${deployment._id}`,
+                clientToken: deployment._id.toString(), startedBy: `dd-${deployment._id}`,
                 networkConfiguration: { awsvpcConfiguration: { subnets, securityGroups, assignPublicIp: 'ENABLED' } },
                 tags: [{ key: 'Application', value: 'DeployDock' }, { key: 'Deployment', value: deployment._id.toString() }], overrides
             }
