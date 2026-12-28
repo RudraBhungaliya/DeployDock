@@ -9,84 +9,8 @@ import { appConfigured } from '../lib/github-app'
 
 const router = Router()
 
-router.post('/register', async (req, res) => {
-    try {
-        const { email, username, password } = req.body
-
-        // Objects would reach MongoDB as query operators, so require strings.
-        if (![email, username, password].every(value => typeof value === 'string' && value)) {
-            return res.status(400).json({ error: 'Email, username, and password are required' })
-        }
-
-        const existingUser = await User.findOne({ email })
-        if (existingUser) {
-            return res.status(400).json({ error: 'Email already registered' })
-        }
-        const hashedPassword = await bcrypt.hash(password, 10)
-
-        const user = await User.create({
-            email,
-            username,
-            password: hashedPassword,
-        })
-
-        const token = signToken({
-            userId: user._id.toString(),
-            email: user.email,
-            username: user.username,
-        })
-
-        res.status(201).json({
-            token,
-            user: {
-                id: user._id.toString(),
-                email: user.email,
-                username: user.username,
-            },
-        })
-    } catch (error) {
-        console.error('Registration error:', error)
-        res.status(500).json({ error: 'Registration failed' })
-    }
-})
-
-router.post('/login', async (req, res) => {
-    try {
-        const { email, password } = req.body
-
-        if (![email, password].every(value => typeof value === 'string' && value)) {
-            return res.status(400).json({ error: 'Email and password are required' })
-        }
-
-        const user = await User.findOne({ email })
-        if (!user) {
-            return res.status(401).json({ error: 'Invalid email or password' })
-        }
-        const isValidPassword = await bcrypt.compare(password, user.password)
-        if (!isValidPassword) {
-            return res.status(401).json({ error: 'Invalid email or password' })
-        }
-
-        const token = signToken({
-            userId: user._id.toString(),
-            email: user.email,
-            username: user.username,
-        })
-
-        res.json({
-            token,
-            user: {
-                id: user._id.toString(),
-                email: user.email,
-                username: user.username,
-            },
-        })
-    } catch (error) {
-        console.error('Login error:', error)
-        res.status(500).json({ error: 'Login failed' })
-    }
-})
-
+// GitHub is the only sign-in method. Unverified password accounts could claim
+// someone else's email address and block that person's GitHub sign-in.
 router.get('/github', (req, res) => {
     const GITHUB_CLIENT_ID = appConfigured() ? process.env.GITHUB_APP_CLIENT_ID : process.env.GITHUB_CLIENT_ID
     const REDIRECT_URI = appConfigured() ? (process.env.GITHUB_APP_CALLBACK_URL || 'https://api.deploydock.dev/auth/github-app/callback') : (process.env.GITHUB_CALLBACK_URL || 'http://localhost:9000/auth/github/callback')
