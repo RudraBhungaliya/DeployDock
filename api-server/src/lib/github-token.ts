@@ -1,6 +1,13 @@
 import axios from 'axios'
 import { IUser, User } from '../models/User'
 
+// 403 means the user must sign in again; 502 means the same request can be retried.
+export class GitHubRefreshError extends Error {
+    constructor(public status: 403 | 502) {
+        super(status === 403 ? 'Please sign in with GitHub again' : 'GitHub could not be reached. Try again shortly.')
+    }
+}
+
 const refreshing = new Map<string, Promise<string>>()
 
 export function tokenFields(data: any, now = Date.now()) {
@@ -24,9 +31,9 @@ export async function githubAccessToken(user: IUser | null): Promise<string> {
     const work = (async () => {
         // Re-read after another request may have rotated the token pair.
         const current = await User.findById(id)
-        if (!current?.githubToken) throw new Error('Please sign in with GitHub again')
+        if (!current?.githubToken) throw new GitHubRefreshError(403)
         if (!current.githubTokenExpiresAt || current.githubTokenExpiresAt.getTime() > Date.now() + 60000) return current.githubToken
-        if (!current.githubRefreshToken || (current.githubRefreshExpiresAt && current.githubRefreshExpiresAt.getTime() <= Date.now())) throw new Error('Please sign in with GitHub again')
+        if (!current.githubRefreshToken || (current.githubRefreshExpiresAt && current.githubRefreshExpiresAt.getTime() <= Date.now())) throw new GitHubRefreshError(403)
         let data: any
         try {
             const response = await axios.post('https://github.com/login/oauth/access_token', {
@@ -35,7 +42,9 @@ export async function githubAccessToken(user: IUser | null): Promise<string> {
                 grant_type: 'refresh_token', refresh_token: current.githubRefreshToken
             }, {headers: {Accept: 'application/json'}, timeout: 10000})
             data = response.data
-        } catch { throw new Error('Please sign in with GitHub again') }
+        } catch { throw new GitHubRefreshError(502) }
+        // GitHub reports a revoked or expired refresh token with HTTP 200.
+        if (data?.error === 'bad_refresh_token') throw new GitHubRefreshError(403)
         const fields = tokenFields(data)
         const updated = await User.updateOne({_id: current._id, githubRefreshToken: current.githubRefreshToken}, {$set: fields})
         if (updated.modifiedCount !== 1) throw new Error('GitHub session changed; please retry')

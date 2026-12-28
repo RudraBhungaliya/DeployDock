@@ -26,3 +26,14 @@ test('valid and legacy GitHub tokens do not trigger a refresh',async()=>{
   assert.equal(await githubAccessToken({_id:{toString:()=> 'legacy'},githubToken:'test-legacy'}),'test-legacy');
   assert.equal(await githubAccessToken(null),'');
 });
+test('a revoked refresh token asks for sign-in while a GitHub outage stays retryable',async()=>{
+  const oldFind=User.findById,oldPost=axios.post;
+  const user={_id:{toString:()=> 'expired-user'},githubToken:'test-old',githubRefreshToken:'test-refresh',githubTokenExpiresAt:new Date(0)};
+  User.findById=async()=>user;
+  try {
+    axios.post=async()=>({data:{error:'bad_refresh_token'}});
+    await assert.rejects(githubAccessToken(user),error=>error.status===403);
+    axios.post=async()=>{throw Error('network down')};
+    await assert.rejects(githubAccessToken(user),error=>error.status===502);
+  } finally{User.findById=oldFind;axios.post=oldPost}
+});

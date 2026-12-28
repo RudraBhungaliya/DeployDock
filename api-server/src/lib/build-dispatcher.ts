@@ -3,6 +3,13 @@ import { Deployment } from '../models/Deployment'
 import { Project } from '../models/Project'
 import { triggerBuildTask, BuildCapacityError, BuildConfigurationError } from './build-task'
 
+// Retrying cannot fix these. The topic has one partition, so an endlessly
+// retried deployment would hold up every other project's builds.
+const permanentSourceErrors: Record<number, string> = {
+    403: 'Reconnect this repository to the DeployDock GitHub App before deploying.',
+    404: 'The repository is no longer available on GitHub. Check that it exists and is still connected.'
+}
+
 export async function dispatchBuild(id: string, heartbeat: () => Promise<void>): Promise<'done' | 'retry'> {
     const existing = await Deployment.findById(id)
     if (!existing || existing.status !== 'PENDING' || existing.taskArn) return 'done'
@@ -27,9 +34,10 @@ export async function dispatchBuild(id: string, heartbeat: () => Promise<void>):
         await triggerBuildTask(project, deployment, authorization, heartbeat)
         return 'done'
     } catch (error: any) {
-        if (error instanceof BuildConfigurationError || error.response?.status === 403) {
+        const sourceError = permanentSourceErrors[error.response?.status]
+        if (error instanceof BuildConfigurationError || sourceError) {
             await Deployment.updateOne({ _id: id, status: 'PENDING' }, { $set: { status: 'FAILED',
-                failureReason: error instanceof BuildConfigurationError ? error.message : 'Reconnect this repository to the DeployDock GitHub App before deploying.' } })
+                failureReason: error instanceof BuildConfigurationError ? error.message : sourceError } })
             return 'done'
         }
         if (!(error instanceof BuildCapacityError)) console.error('Build dispatch temporarily unavailable; retaining queued deployment', id)

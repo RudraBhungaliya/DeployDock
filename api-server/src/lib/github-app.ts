@@ -2,7 +2,7 @@ import axios from 'axios'
 import { readFileSync } from 'fs'
 import jwt from 'jsonwebtoken'
 import { IUser } from '../models/User'
-import { githubAccessToken } from './github-token'
+import { githubAccessToken, GitHubRefreshError } from './github-token'
 import { GitHubInstallation } from '../models/GitHubConnection'
 
 export class GitHubAccessError extends Error {
@@ -23,7 +23,9 @@ export async function githubGet(path: string, token: string, params?: Record<str
     try {
         return (await axios.get(`https://api.github.com${path}`, { headers: githubHeaders(token), params, timeout: 15000 })).data
     } catch (err: any) {
-        const status = err.response?.status
+        // GitHub also uses 403 for an exhausted rate limit, which is temporary.
+        const limited = err.response?.status === 403 && err.response.headers?.['x-ratelimit-remaining'] === '0'
+        const status = limited ? 429 : err.response?.status
         if (status === 401) throw new GitHubAccessError('Your GitHub session expired. Sign in again.', 403)
         if (status === 403 || status === 429) throw new GitHubAccessError('GitHub denied access or its request limit was reached. Check repository permissions and try again.', status)
         if (status === 404) throw new GitHubAccessError('That repository, branch or folder is unavailable. Check the selected repositories in your GitHub installation.', 404)
@@ -42,7 +44,12 @@ export async function appUserToken(user: IUser | null) {
     if (!user || user.githubTokenKind !== 'app' || !user.githubId) {
         throw new GitHubAccessError('Sign in with the DeployDock GitHub App, then connect the repositories you want to deploy.', 403)
     }
-    const token = await githubAccessToken(user)
+    let token: string
+    try { token = await githubAccessToken(user) }
+    catch (error) {
+        if (error instanceof GitHubRefreshError) throw new GitHubAccessError(error.message, error.status)
+        throw error
+    }
     if (!token) throw new GitHubAccessError('Please sign in with GitHub again.', 403)
     return token
 }
