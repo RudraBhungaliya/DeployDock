@@ -386,6 +386,7 @@ function LaunchBody() {
     setTarget("auto");
     setInstallCommand("");
     setBuildCommand("");
+    setStartCommand("");
     setOutputDir("");
   }, [repoRef?.fullName]);
 
@@ -428,6 +429,7 @@ function LaunchBody() {
     setDetection(null);
     setInstallCommand("");
     setBuildCommand("");
+    setStartCommand("");
     setOutputDir("");
     if (!repoRef || !branch.trim() || !validSourcePath(sourceDir)) return;
     const controller = new AbortController();
@@ -552,6 +554,7 @@ function LaunchBody() {
     setNameState("idle");
     setInstallCommand("");
     setBuildCommand("");
+    setStartCommand("");
     setOutputDir("");
     setEnvVars([]);
     setSubmitError("");
