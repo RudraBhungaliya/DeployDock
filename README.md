@@ -315,6 +315,7 @@ Keep the existing `.env` when updating an installation. The template contains th
 | `GITHUB_APP_*`, `GITHUB_WEBHOOK_SECRET` | GitHub App credentials and callbacks |
 | `FRONTEND_URL` | Dashboard URL used by authentication redirects and deployment log links |
 | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_LOGS_URL` | Public API and Socket.IO endpoints used by the dashboard |
+| `NEXT_PUBLIC_APP_DOMAIN` | Domain shown for deployed projects; defaults to `BASE_DOMAIN` when the root `.env` is available |
 
 Compose supplies internal MongoDB, Redis, and Kafka addresses to its services. The Fargate build task uses its AWS task role; VM access keys and the Cloudflare token are not copied into its task overrides.
 
@@ -381,7 +382,30 @@ npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend reads the shared root environment file. For real local sign-in, the API's `FRONTEND_URL` must point to the local dashboard, and the public API/logs URLs must reach the running services.
+Open `http://localhost:3000`. Values in `Frontend/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `Frontend/.env.local`:
+
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:9000
+NEXT_PUBLIC_LOGS_URL=http://localhost:9002
+```
+
+### Run the Services Locally
+
+With MongoDB on port `27017` and Redis on port `6379`, run each service in its own terminal after `npm ci`. They read the root `.env`:
+
+```bash
+npm --prefix api-server run dev     # http://localhost:9000
+npm --prefix logs-service run dev   # http://localhost:9002
+```
+
+For real sign-in, set these in the root `.env` and add the same callback URL to the GitHub App's settings:
+
+```bash
+FRONTEND_URL=http://localhost:3000
+GITHUB_APP_CALLBACK_URL=http://localhost:9000/auth/github-app/callback
+```
+
+The API logs `Build queue unavailable` until Kafka is reachable; deployments stay queued in MongoDB. Real builds also need the AWS resources, and Fargate must be able to reach the API over public HTTPS.
 
 For frontend hosting, set the project's Root Directory to **`Frontend`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
 

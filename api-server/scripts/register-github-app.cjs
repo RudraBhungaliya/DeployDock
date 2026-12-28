@@ -66,7 +66,7 @@ const server = http.createServer(async (req, res) => {
       GITHUB_APP_PRIVATE_KEY_PATH: '.secrets/github-app.pem', GITHUB_APP_CALLBACK_URL: `${api}/auth/github-app/callback`,
       WORKER_API_TOKEN: env.WORKER_API_TOKEN || crypto.randomBytes(32).toString('hex') });
     complete = true;
-    res.end('<h1>GitHub App created</h1><p>Credentials have been saved locally. Return to Codex so the backend can be deployed before connecting repositories.</p>');
+    res.end('<h1>GitHub App created</h1><p>Credentials have been saved locally. Start or restart the API before connecting repositories.</p>');
     console.log('GitHub App created; credentials saved directly to ignored local files. No secrets printed.');
     server.close();
   } catch { res.writeHead(502); res.end('Registration could not finish. No credentials were printed. Try again from the local setup page.'); }
