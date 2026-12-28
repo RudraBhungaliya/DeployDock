@@ -1,11 +1,19 @@
 import dotenv from 'dotenv'
+import { existsSync } from 'fs'
+import { dirname, join } from 'path'
 import mongoose, { Schema } from 'mongoose'
 import { Readable } from 'stream'
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3'
 import { createApp } from './app'
 import { forwardWeb } from './web'
 
-dotenv.config()
+// Local runs share the repository-level .env with the API. Containers have no
+// such file and receive their settings from Compose.
+for (let directory = __dirname; ; directory = dirname(directory)) {
+    const file = join(directory, '.env')
+    if (existsSync(file)) { dotenv.config({ path: file }); break }
+    if (dirname(directory) === directory) break
+}
 const Project = mongoose.model('Project', new Schema({ slug: String, currentDeployment: Schema.Types.ObjectId }))
 const Deployment = mongoose.model('Deployment', new Schema({ projectId: Schema.Types.ObjectId, runtime: Schema.Types.Mixed }))
 const region = process.env.AWS_REGION || 'ap-south-1'
