@@ -10,6 +10,7 @@ import { enqueueDeployment } from '../lib/build-queue'
 import { appConfigured, repositoryAccess, repositoryFromURL, userRepositories, githubGet, pages, GitHubAccessError } from '../lib/github-app'
 import { publishResult } from '../lib/deployment-result'
 import mongoose from 'mongoose'
+import { environmentIssue, reservedProjectName, validProjectName } from '../lib/project-settings'
 import { githubSource, githubContentsUrl, GitHubSourceError } from '../lib/github-source'
 
 const router = Router()
@@ -377,16 +378,15 @@ router.get('/github/detect', async (req: Request, res: Response) => {
 
 router.get('/check-name', async (req: Request, res: Response) => {
     const { name } = req.query
-    if (!name) {
+    if (typeof name !== 'string' || !name) {
         return res.status(400).json({ error: 'name query parameter is required' })
     }
 
-    const slug = (name as string).trim().toLowerCase()
-    
-    const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
-    if (!slugRegex.test(slug)) {
+    const slug = name.trim().toLowerCase()
+    if (!validProjectName(slug)) {
         return res.status(400).json({ error: 'Invalid project name format' })
     }
+    if (reservedProjectName(slug)) return res.json({ available: false })
 
     try {
         const existing = await Project.findOne({ slug })
@@ -406,7 +406,10 @@ router.post('/', async (req: Request, res: Response) => {
         const source = repositoryFromURL(gitURL)
         const { path: sourceDir, branch } = githubSource({ ...source, path: req.body.sourceDir || '', branch: req.body.branch || 'main' })
         const projectSlug = typeof project_name === 'string' ? project_name.trim() : generateSlug()
-        if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(projectSlug)) return res.status(400).json({ error: 'Invalid project name' })
+        if (!validProjectName(projectSlug)) return res.status(400).json({ error: 'Invalid project name' })
+        if (reservedProjectName(projectSlug)) return res.status(409).json({ error: 'Project name is reserved' })
+        const envError = environmentIssue(envVars)
+        if (envError) return res.status(400).json({ error: envError })
         const deploymentTarget = req.body.deploymentTarget || 'auto'
         if (!['auto', 'static', 'nextjs-web', 'nodejs-web'].includes(deploymentTarget)) return res.status(400).json({ error: 'Invalid deployment target' })
         const watchPaths = req.body.watchPaths || []
@@ -480,6 +483,7 @@ router.get('/:slug/deployments', async (req: Request, res: Response) => {
 router.get('/:slug/deployments/:deploymentId/logs', async (req: Request, res: Response) => {
     const { slug, deploymentId } = req.params
     const userId = res.locals.authUser.userId
+    if (!mongoose.isValidObjectId(deploymentId)) return res.status(404).json({ error: 'Deployment not found' })
 
     try {
         const project = await Project.findOne({ slug, userId })
