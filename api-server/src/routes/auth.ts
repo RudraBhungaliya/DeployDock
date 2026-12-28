@@ -13,7 +13,8 @@ router.post('/register', async (req, res) => {
     try {
         const { email, username, password } = req.body
 
-        if (!email || !username || !password) {
+        // Objects would reach MongoDB as query operators, so require strings.
+        if (![email, username, password].every(value => typeof value === 'string' && value)) {
             return res.status(400).json({ error: 'Email, username, and password are required' })
         }
 
@@ -53,7 +54,7 @@ router.post('/login', async (req, res) => {
     try {
         const { email, password } = req.body
 
-        if (!email || !password) {
+        if (![email, password].every(value => typeof value === 'string' && value)) {
             return res.status(400).json({ error: 'Email and password are required' })
         }
 
@@ -83,61 +84,6 @@ router.post('/login', async (req, res) => {
     } catch (error) {
         console.error('Login error:', error)
         res.status(500).json({ error: 'Login failed' })
-    }
-})
-
-router.get('/google', (req, res) => {
-    const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID
-    const REDIRECT_URI = process.env.GITHUB_CALLBACK_URL?.replace('github', 'google') || 'http://localhost:9000/auth/google/callback'
-
-    const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${GOOGLE_CLIENT_ID}&redirect_uri=${REDIRECT_URI}&response_type=code&scope=profile email`
-    res.redirect(url)
-})
-
-router.get('/google/callback', async (req, res) => {
-    const { code } = req.query
-    const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID
-    const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET
-    const REDIRECT_URI = process.env.GITHUB_CALLBACK_URL?.replace('github', 'google') || 'http://localhost:9000/auth/google/callback'
-    const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:3000'
-
-    try {
-        const { data } = await axios.post('https://oauth2.googleapis.com/token', {
-            client_id: GOOGLE_CLIENT_ID,
-            client_secret: GOOGLE_CLIENT_SECRET,
-            code,
-            redirect_uri: REDIRECT_URI,
-            grant_type: 'authorization_code',
-        })
-
-        const { access_token, id_token } = data
-
-        const { data: profile } = await axios.get('https://www.googleapis.com/oauth2/v1/userinfo', {
-            headers: { Authorization: `Bearer ${access_token}` },
-        })
-
-        // Check if user exists
-        let user = await User.findOne({ email: profile.email })
-
-        if (!user) {
-            user = await User.create({
-                email: profile.email,
-                username: profile.name || profile.email.split('@')[0],
-                password: Math.random().toString(36).slice(-8) + Math.random().toString(36).slice(-8), // Random password
-            })
-        }
-
-        const token = signToken({
-            userId: user._id.toString(),
-            email: user.email,
-            username: user.username,
-        })
-
-        res.redirect(`${FRONTEND_URL}/auth/callback?token=${token}`)
-
-    } catch (error: any) {
-        console.error('Google Auth Error:', error.response?.data || error.message)
-        res.redirect(`${FRONTEND_URL}/login?error=Google auth failed`)
     }
 })
 

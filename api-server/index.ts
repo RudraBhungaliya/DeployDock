@@ -51,6 +51,19 @@ app.get('/health', (req, res) => {
     res.json({ status: 'ok' })
 })
 
+// Malformed or oversized bodies are client errors; never return stack traces.
+app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (res.headersSent) return next(err)
+    const status = err.status >= 400 && err.status < 500 ? err.status : 500
+    if (status === 500) console.error('Unhandled request error:', err.name || 'Error')
+    res.status(status).json({ error: status === 500 ? 'Internal server error' : 'Invalid request' })
+})
+
+if (!process.env.JWT_SECRET) {
+    console.error('JWT_SECRET is required. Set it in the root .env file.')
+    process.exit(1)
+}
+
 connectDB()
     .then(async () => {
         await Promise.all([Deployment.init(), GitHubConnection.init(), GitHubDelivery.init(), GitHubInstallation.init(), User.init()])
