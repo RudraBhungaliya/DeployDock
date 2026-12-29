@@ -5,7 +5,7 @@ import { Project } from '../projects/project.model'
 import { publishResult } from './deployment-result'
 
 const region = process.env.AWS_REGION || 'ap-south-1'
-const ecs = new ECSClient({ region })
+const ecs = new ECSClient({ region, endpoint: process.env.AWS_ECS_ENDPOINT || undefined })
 let running = false
 // A task can be briefly missing from DescribeTasks right after RunTask.
 const missingTaskGraceMs = 5 * 60000
