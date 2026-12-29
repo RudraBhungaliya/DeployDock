@@ -14,7 +14,9 @@ Automated Fargate builds · Real-time Socket.IO logs · Private S3 & native Lamb
 
 DeployDock provides a complete, self-hosted PaaS control plane that connects to selected GitHub repositories, builds applications inside ephemeral **AWS ECS Fargate** containers, and serves production workloads via **private Amazon S3** and **AWS Lambda Web Functions** behind **Cloudflare** and **Caddy** wildcard TLS.
 
-![DeployDock System Architecture](./architecture.png)
+![DeployDock system architecture](./docs/architecture/system-architecture.png)
+
+The reasoning behind this design, and where each part lives in the code, is in [Design Principles](./docs/architecture/design-principles.md).
 
 ---
 
@@ -176,7 +178,7 @@ An ephemeral container running the Go build service:
 - Archives build logs, persists the result, and calls back to the API
 - Exits after the job finishes
 
-The service is organized into `handler`, `service`, `adapter`, and `repository` packages. Framework-specific build and packaging behavior lives in the adapters.
+The service is organized into `bootstrap`, `pipeline`, `framework`, `infra`, and `domain` packages. Framework-specific build and packaging behavior lives in `framework`.
 
 ### Logs Service
 
@@ -324,7 +326,7 @@ Compose supplies internal MongoDB, Redis, and Kafka addresses to its services. T
 From the API directory:
 
 ```bash
-cd api-server
+cd services/control-plane
 npm ci
 npm run github:setup
 ```
@@ -348,12 +350,12 @@ Authenticate an AWS CLI profile, then run the helper from the repository root:
 
 **macOS / Linux:**
 ```bash
-./scripts/push-build-server.sh --profile DeployDock --region ap-south-1
+./scripts/publish-build-worker.sh --profile DeployDock --region ap-south-1
 ```
 
 **Windows (PowerShell):**
 ```powershell
-.\scripts\push-build-server.ps1 -Profile DeployDock -Region ap-south-1
+.\scripts\publish-build-worker.ps1 -Profile DeployDock -Region ap-south-1
 ```
 
 The script builds the Linux ARM64 image and pushes it to ECR. New Fargate tasks pull the updated `latest` image.
@@ -370,19 +372,19 @@ docker compose up -d --build
 docker compose ps
 ```
 
-MongoDB, Redis, and Kafka use persistent Docker volumes. `scripts/mongo-init.js` creates the application database user on MongoDB's first startup.
+MongoDB, Redis, and Kafka use persistent Docker volumes. `infra/mongodb/init-app-user.js` creates the application database user on MongoDB's first startup.
 
-### Frontend
+### Dashboard
 
-The public website and dashboard are in **`Frontend`**:
+The public website and dashboard are in **`apps/dashboard`**:
 
 ```bash
-cd Frontend
+cd apps/dashboard
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. Values in `Frontend/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `Frontend/.env.local`:
+Open `http://localhost:3000`. Values in `apps/dashboard/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `apps/dashboard/.env.local`:
 
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:9000
@@ -394,8 +396,8 @@ NEXT_PUBLIC_LOGS_URL=http://localhost:9002
 With MongoDB on port `27017` and Redis on port `6379`, run each service in its own terminal after `npm ci`. They read the root `.env`:
 
 ```bash
-npm --prefix api-server run dev     # http://localhost:9000
-npm --prefix logs-service run dev   # http://localhost:9002
+npm run dev:api    # http://localhost:9000
+npm run dev:logs   # http://localhost:9002
 ```
 
 For real sign-in, set these in the root `.env` and add the same callback URL to the GitHub App's settings:
@@ -407,12 +409,12 @@ GITHUB_APP_CALLBACK_URL=http://localhost:9000/auth/github-app/callback
 
 The API logs `Build queue unavailable` until Kafka is reachable; deployments stay queued in MongoDB. Real builds also need the AWS resources, and Fargate must be able to reach the API over public HTTPS.
 
-For frontend hosting, set the project's Root Directory to **`Frontend`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
+For frontend hosting, set the project's Root Directory to **`apps/dashboard`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
 
 To explore the UI locally without GitHub or AWS:
 
 ```bash
-cd Frontend
+cd apps/dashboard
 npm run preview
 ```
 
@@ -431,20 +433,22 @@ Open `http://127.0.0.1:3201`. This uses an in-memory preview API, sample project
 
 ## Testing
 
-After installing dependencies in the Node.js services, run from the repository root:
+Install the dependencies once, then run every unit suite, the dashboard typecheck, and the Go tests:
 
 ```bash
-npm --prefix api-server test
-npm --prefix s3-reverse-proxy test
-npm --prefix Frontend test
-npm --prefix Frontend run typecheck
+npm run setup
+npm test
 ```
 
-For the Go build service:
+The end-to-end test runs the real API, deployment worker, Go build worker, log stream, and edge proxy against Kafka, MongoDB, and Redis. S3 and ECS are local fixtures, so it needs no AWS account. It clones a small public GitHub repository.
 
 ```bash
-cd build-server
-go test ./...
+npm run build
+KAFKA_BROKERS=127.0.0.1:9092 \
+MONGO_TEST_URL=mongodb://127.0.0.1:27017 \
+REDIS_TEST_URL=redis://127.0.0.1:6379 \
+BUILD_WORKER_BINARY="$PWD/services/build-worker/dist/build-worker" \
+npm run test:e2e
 ```
 
 Live deployment checks have covered 15 application cases: Angular, React/Vite, Vue, Svelte, Create React App, Astro, static HTML, Next.js SSR/API, Next.js static export, Express, Hono, Fastify, Koa, NestJS, and plain Node.js. These checks used small applications and included private repository builds, static navigation, browser interactions, backend authentication, and JSON requests.
@@ -455,26 +459,40 @@ Live deployment checks have covered 15 application cases: Angular, React/Vite, V
 
 ```text
 DeployDock/
-├── Frontend/                    # Public website, dashboard, deployment wizard
-├── api-server/                  # API, GitHub integration, Kafka publisher and worker
-├── build-server/                # Go build service and Fargate worker image
-│   ├── cmd/build-server/        # Worker entry point
-│   └── internal/
-│       ├── adapter/             # Static, Next.js and Node.js packaging
-│       ├── config/              # Build job settings
-│       ├── domain/              # Shared build types and interfaces
-│       ├── handler/             # Job setup and execution
-│       ├── repository/          # Git, S3, Web Functions, processes and logs
-│       └── service/             # Build lifecycle
-├── logs-service/                # Authenticated live build log streaming
-├── s3-reverse-proxy/            # Static file and Web Function routing
-├── caddy/                       # Caddy image with Cloudflare DNS support
-├── scripts/
-│   ├── mongo-init.js            # First-start database user setup
-│   ├── push-build-server.ps1    # Build and publish the worker image (Windows)
-│   └── push-build-server.sh     # Build and publish the worker image (macOS/Linux)
-├── .env.example                 # Shared configuration template
+├── apps/
+│   └── dashboard/               # Public website, dashboard, deployment wizard
+├── services/
+│   ├── control-plane/           # API and deployment worker (one image, two processes)
+│   │   └── src/
+│   │       ├── api.ts           # API process: HTTP, outbox publisher, reconciler
+│   │       ├── worker.ts        # Deployment worker process: Kafka consumer
+│   │       └── modules/         # auth, github, projects, builds, deployments
+│   ├── build-worker/            # Go build job that runs on Fargate
+│   │   └── internal/
+│   │       ├── bootstrap/       # Wires dependencies for one job
+│   │       ├── pipeline/        # Clone, install, build, publish, report
+│   │       ├── framework/       # Static, Next.js and Node.js packaging
+│   │       ├── infra/           # Git, S3, Lambda, Redis and processes
+│   │       ├── config/          # Build job settings
+│   │       └── domain/          # Shared types and interfaces
+│   ├── log-stream/              # Authenticated live build logs
+│   └── edge-proxy/              # Project hostname to S3 or Web Function
+├── infra/
+│   ├── gateway/                 # Caddy image and Caddyfile
+│   └── mongodb/                 # First-start database user
+├── scripts/                     # Publish the build worker image to ECR
+├── tests/e2e/                   # Whole-platform deployment test
+├── docs/architecture/           # Diagram and design principles
 ├── docker-compose.yml           # VM services and persistent volumes
-├── Caddyfile                    # Wildcard TLS and hostname routing
-└── architecture.png             # Architecture diagram
+└── .env.example                 # Shared configuration template
 ```
+
+Some runtime names differ from their directories because existing installations depend on them:
+
+| Directory | Compose service | Other fixed names |
+|-----------|-----------------|-------------------|
+| `services/control-plane` | `api-server`, `deployment-worker` | |
+| `services/log-stream` | `logs-service` | |
+| `services/edge-proxy` | `reverse-proxy` | |
+| `infra/gateway` | `gateway` | |
+| `services/build-worker` | Runs on Fargate | ECS container `build-server`, ECR repository `deploydock-build-worker` |
