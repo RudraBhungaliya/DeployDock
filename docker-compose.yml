@@ -61,7 +61,7 @@ services:
     command: [mongod, --wiredTigerCacheSizeGB, "0.35"]
     volumes:
       - mongo-data:/data/db
-      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/deploydock.js:ro
+      - ./infra/mongodb/init-app-user.js:/docker-entrypoint-initdb.d/deploydock.js:ro
     healthcheck:
       test: [CMD-SHELL, 'mongosh --quiet --username admin --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"']
       interval: 10s
@@ -181,13 +181,13 @@ services:
 
   gateway:
     <<: *service
-    build: ./caddy
+    build: ./infra/gateway
     ports: ["80:80", "443:443"]
     environment:
       BASE_DOMAIN: ${BASE_DOMAIN:?Set BASE_DOMAIN in .env}
       CF_API_TOKEN: ${CF_API_TOKEN:?Set CF_API_TOKEN in .env}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./infra/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
