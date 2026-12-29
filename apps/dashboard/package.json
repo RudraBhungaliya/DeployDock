@@ -1,5 +1,5 @@
 {
-  "name": "deploydock-web",
+  "name": "@deploydock/dashboard",
   "version": "0.1.0",
   "private": true,
   "description": "DeployDock dashboard and marketing site",
