@@ -1,9 +1,9 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const axios = require('axios').default
-const { Deployment } = require('../dist/src/models/Deployment')
-const { Project } = require('../dist/src/models/Project')
-const { dispatchBuild } = require('../dist/src/lib/build-dispatcher')
+const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { Project } = require('../dist/modules/projects/project.model')
+const { dispatchBuild } = require('../dist/modules/builds/build-dispatcher')
 
 async function dispatchWithSourceStatus(t, status) {
   const previous = { find: Deployment.findById, claim: Deployment.findOneAndUpdate, update: Deployment.updateOne, project: Project.findById, post: axios.post }

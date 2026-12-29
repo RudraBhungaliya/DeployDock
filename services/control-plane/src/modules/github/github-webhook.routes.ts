@@ -1,6 +1,6 @@
 import { Router, raw } from 'express'
-import { GitHubDelivery } from '../models/GitHubConnection'
-import { normalizeWebhook, validWebhookSignature } from '../lib/github-webhook'
+import { GitHubDelivery } from './github-connection.model'
+import { normalizeWebhook, validWebhookSignature } from './github-webhook'
 
 const router = Router()
 router.post('/github', raw({ type: 'application/json', limit: '26mb' }), async (req, res) => {

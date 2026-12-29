@@ -1,10 +1,10 @@
 import { Router } from 'express'
 import { randomBytes, createHash } from 'crypto'
-import { authMiddleware } from '../middleware/auth'
-import { GitHubConnection, GitHubInstallation } from '../models/GitHubConnection'
-import { User } from '../models/User'
-import { Project } from '../models/Project'
-import { appConfigured, appJWT, appUserToken, githubGet, pages, repositoryFromURL, GitHubAccessError } from '../lib/github-app'
+import { authMiddleware } from '../auth/auth.middleware'
+import { GitHubConnection, GitHubInstallation } from './github-connection.model'
+import { User } from '../auth/user.model'
+import { Project } from '../projects/project.model'
+import { appConfigured, appJWT, appUserToken, githubGet, pages, repositoryFromURL, GitHubAccessError } from './github-app'
 
 const router = Router()
 router.get('/install/callback', async (req, res) => {

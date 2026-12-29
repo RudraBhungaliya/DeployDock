@@ -3,11 +3,11 @@ const assert = require('node:assert/strict')
 const express = require('express')
 const axios = require('axios').default
 process.env.JWT_SECRET = 'directory-test-signing-key'
-const { signToken } = require('../dist/src/lib/jwt')
-const { User } = require('../dist/src/models/User')
-const { githubSource, githubContentsUrl } = require('../dist/src/lib/github-source')
-const githubApp = require('../dist/src/lib/github-app')
-const routes = require('../dist/src/routes/projects').default
+const { signToken } = require('../dist/modules/auth/session-token')
+const { User } = require('../dist/modules/auth/user.model')
+const { githubSource, githubContentsUrl } = require('../dist/modules/github/github-source')
+const githubApp = require('../dist/modules/github/github-app')
+const routes = require('../dist/modules/projects/projects.routes').default
 
 async function withAPI(getContents, run) {
   const previousGet = axios.get

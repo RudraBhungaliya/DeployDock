@@ -1,12 +1,12 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { Project } = require('../dist/src/models/Project')
-const { Deployment } = require('../dist/src/models/Deployment')
-const { GitHubDelivery, GitHubInstallation } = require('../dist/src/models/GitHubConnection')
-const github = require('../dist/src/lib/github-app')
-const queue = require('../dist/src/lib/build-queue')
-const { processDelivery } = require('../dist/src/lib/github-events')
-const { normalizeWebhook } = require('../dist/src/lib/github-webhook')
+const { Project } = require('../dist/modules/projects/project.model')
+const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { GitHubDelivery, GitHubInstallation } = require('../dist/modules/github/github-connection.model')
+const github = require('../dist/modules/github/github-app')
+const queue = require('../dist/modules/builds/build-queue')
+const { processDelivery } = require('../dist/modules/github/github-events')
+const { normalizeWebhook } = require('../dist/modules/github/github-webhook')
 
 test('removed repository access pauses affected projects and restores their reconnect control', async t => {
   const original = Project.updateMany

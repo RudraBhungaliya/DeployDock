@@ -2,11 +2,11 @@
   "name": "@deploydock/control-plane",
   "version": "1.0.0",
   "description": "DeployDock API, GitHub App integration and Kafka deployment dispatch",
-  "main": "dist/index.js",
+  "main": "dist/api.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/index.js",
-    "dev": "ts-node index.ts",
+    "start": "node dist/api.js",
+    "dev": "ts-node src/api.ts",
     "worker": "node dist/worker.js",
     "github:setup": "node scripts/register-github-app.cjs",
     "test": "npm run build && node --test tests/*.test.cjs"

@@ -1,7 +1,7 @@
 import axios from 'axios'
 import { randomUUID } from 'crypto'
-import { Deployment, IGitHubReport } from '../models/Deployment'
-import { Project } from '../models/Project'
+import { Deployment, IGitHubReport } from '../deployments/deployment.model'
+import { Project } from '../projects/project.model'
 import { appConfigured, deploymentReportingToken, githubHeaders, repositoryFromURL } from './github-app'
 
 type ReportState = 'queued' | 'in_progress' | 'success' | 'failure' | 'inactive'

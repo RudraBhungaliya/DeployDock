@@ -1,6 +1,6 @@
 import axios from 'axios'
-import { Deployment } from '../models/Deployment'
-import { Project } from '../models/Project'
+import { Deployment } from '../deployments/deployment.model'
+import { Project } from '../projects/project.model'
 import { triggerBuildTask, BuildCapacityError, BuildConfigurationError } from './build-task'
 
 // Retrying cannot fix these. The topic has one partition, so an endlessly

@@ -1,9 +1,9 @@
 import { Router } from 'express'
 import { createHash } from 'crypto'
 import mongoose from 'mongoose'
-import { Deployment } from '../models/Deployment'
-import { Project } from '../models/Project'
-import { installationToken, githubGet, repositoryFromURL } from '../lib/github-app'
+import { Deployment } from '../deployments/deployment.model'
+import { Project } from '../projects/project.model'
+import { installationToken, githubGet, repositoryFromURL } from '../github/github-app'
 
 const router = Router()
 router.post('/:id', async (req, res) => {

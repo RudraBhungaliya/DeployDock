@@ -1,9 +1,9 @@
-import { loadEnvironment } from './src/lib/environment'
+import { loadEnvironment } from './config/environment'
 loadEnvironment()
-import { connectDB } from './src/lib/db'
-import { kafkaClient, BUILD_TOPIC, BUILD_GROUP, ensureBuildTopic, parseBuildMessage } from './src/lib/build-queue'
-import { dispatchBuild } from './src/lib/build-dispatcher'
-import { Deployment } from './src/models/Deployment'
+import { connectDB } from './database/connection'
+import { kafkaClient, BUILD_TOPIC, BUILD_GROUP, ensureBuildTopic, parseBuildMessage } from './modules/builds/build-queue'
+import { dispatchBuild } from './modules/builds/build-dispatcher'
+import { Deployment } from './modules/deployments/deployment.model'
 
 async function main() {
     await connectDB()

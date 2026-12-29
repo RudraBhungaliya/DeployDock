@@ -2,9 +2,9 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { ECSClient } = require('@aws-sdk/client-ecs')
 const { S3Client } = require('@aws-sdk/client-s3')
-const { Deployment } = require('../dist/src/models/Deployment')
-const { Project } = require('../dist/src/models/Project')
-const { reconcileOnce } = require('../dist/src/lib/reconciler')
+const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { Project } = require('../dist/modules/projects/project.model')
+const { reconcileOnce } = require('../dist/modules/deployments/reconciler')
 
 function fixture(t, deployments, describe) {
   const previous = { ecs: ECSClient.prototype.send, s3: S3Client.prototype.send, find: Deployment.find, update: Deployment.updateOne, project: Project.findById }

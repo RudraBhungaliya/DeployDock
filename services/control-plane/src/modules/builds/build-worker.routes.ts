@@ -1,11 +1,11 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
-import { workerAuth } from '../lib/worker-auth'
+import { workerAuth } from './worker-auth'
 import { randomBytes, createHash } from 'crypto'
-import { Deployment } from '../models/Deployment'
-import { Project } from '../models/Project'
-import { User } from '../models/User'
-import { repositoryAccess, repositoryFromURL, githubGet } from '../lib/github-app'
+import { Deployment } from '../deployments/deployment.model'
+import { Project } from '../projects/project.model'
+import { User } from '../auth/user.model'
+import { repositoryAccess, repositoryFromURL, githubGet } from '../github/github-app'
 
 const router = Router()
 router.use(workerAuth)

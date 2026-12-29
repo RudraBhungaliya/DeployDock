@@ -1,5 +1,5 @@
 import axios from 'axios'
-import { IUser, User } from '../models/User'
+import { IUser, User } from '../auth/user.model'
 
 // 403 means the user must sign in again; 502 means the same request can be retried.
 export class GitHubRefreshError extends Error {

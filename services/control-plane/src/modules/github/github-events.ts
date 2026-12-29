@@ -1,10 +1,10 @@
 import axios from 'axios'
-import { GitHubDelivery, GitHubInstallation } from '../models/GitHubConnection'
-import { Project } from '../models/Project'
-import { Deployment } from '../models/Deployment'
+import { GitHubDelivery, GitHubInstallation } from './github-connection.model'
+import { Project } from '../projects/project.model'
+import { Deployment } from '../deployments/deployment.model'
 import { installationToken, githubGet, githubHeaders, appConfigured, appJWT, repositoryFromURL } from './github-app'
 import { watchedChange } from './github-webhook'
-import { enqueueDeployment } from './build-queue'
+import { enqueueDeployment } from '../builds/build-queue'
 
 export async function processDelivery(receipt: any) {
     const event = receipt.payload

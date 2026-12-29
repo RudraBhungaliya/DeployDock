@@ -1,8 +1,8 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { validateResult, publishResult } = require('../dist/src/lib/deployment-result')
-const { Deployment } = require('../dist/src/models/Deployment')
-const { Project } = require('../dist/src/models/Project')
+const { validateResult, publishResult } = require('../dist/modules/deployments/deployment-result')
+const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { Project } = require('../dist/modules/projects/project.model')
 const { createHash } = require('node:crypto')
 
 function result(id = 'deployment') { return { status: 'SUCCESS', manifest: { version: 2, projectId: 'demo', deploymentId: id, target: 'nextjs-web', assetPrefix: `__outputs/demo/${id}`, region: 'ap-south-1', functionName: `dd-demo-${createHash('sha256').update(id).digest('hex').slice(0, 12)}-web`, endpointUrl: 'https://abcd.b7t.lambda-web.ap-south-1.on.aws', staticPrefixes: ['/_next/static/'] } } }

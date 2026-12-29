@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express'
-import { verifyToken } from '../lib/jwt'
+import { verifyToken } from './session-token'
 
 
 export function authMiddleware(req: Request, res: Response, next: NextFunction) {

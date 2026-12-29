@@ -1,5 +1,5 @@
 import { ECSClient, ListTasksCommand, RunTaskCommand } from '@aws-sdk/client-ecs'
-import { Deployment } from '../models/Deployment'
+import { Deployment } from '../deployments/deployment.model'
 
 const ecs = new ECSClient({ region: process.env.AWS_REGION || 'ap-south-1', maxAttempts: 3,
     endpoint: process.env.AWS_ECS_ENDPOINT || undefined })

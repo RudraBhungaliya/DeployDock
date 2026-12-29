@@ -1,7 +1,7 @@
 import { Kafka, logLevel, Producer } from 'kafkajs'
-import { Deployment } from '../models/Deployment'
-import { Project } from '../models/Project'
-import { githubReportFor } from './github-deployments'
+import { Deployment } from '../deployments/deployment.model'
+import { Project } from '../projects/project.model'
+import { githubReportFor } from '../github/github-deployments'
 import mongoose from 'mongoose'
 
 export const BUILD_TOPIC = process.env.KAFKA_BUILD_TOPIC || 'deploydock.deployments'

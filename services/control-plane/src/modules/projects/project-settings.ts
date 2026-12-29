@@ -11,7 +11,7 @@ export function reservedProjectName(name: string) {
     return reservedNames.has(name)
 }
 
-// Mirrors build-server/internal/config so mistakes are reported in the form
+// Mirrors services/build-worker/internal/config so mistakes are reported in the form
 // instead of failing after a Fargate task has started.
 export function environmentIssue(value: unknown): string {
     if (value === undefined || value === null) return ''

@@ -1,9 +1,9 @@
 import axios from 'axios'
 import { readFileSync } from 'fs'
 import jwt from 'jsonwebtoken'
-import { IUser } from '../models/User'
+import { IUser } from '../auth/user.model'
 import { githubAccessToken, GitHubRefreshError } from './github-token'
-import { GitHubInstallation } from '../models/GitHubConnection'
+import { GitHubInstallation } from './github-connection.model'
 
 export class GitHubAccessError extends Error {
     constructor(message: string, public status = 403) { super(message) }

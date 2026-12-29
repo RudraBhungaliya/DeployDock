@@ -1,8 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const axios=require('axios').default;
-const {User}=require('../dist/src/models/User');
-const {tokenFields,githubAccessToken}=require('../dist/src/lib/github-token');
+const {User}=require('../dist/modules/auth/user.model');
+const {tokenFields,githubAccessToken}=require('../dist/modules/github/github-token');
 
 test('expiring GitHub tokens retain the refresh pair and reject incomplete exchanges',()=>{
   const pair=tokenFields({access_token:'test-access',refresh_token:'test-refresh',expires_in:28800,refresh_token_expires_in:100000},1000);

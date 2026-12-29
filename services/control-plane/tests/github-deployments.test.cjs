@@ -1,11 +1,11 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const axios = require('axios')
-const github = require('../dist/src/lib/github-app')
-const { Deployment } = require('../dist/src/models/Deployment')
-const { Project } = require('../dist/src/models/Project')
-const { GitHubInstallation } = require('../dist/src/models/GitHubConnection')
-const { githubReportFor, reportStates, syncGitHubReport, syncPendingGitHubReports } = require('../dist/src/lib/github-deployments')
+const github = require('../dist/modules/github/github-app')
+const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { Project } = require('../dist/modules/projects/project.model')
+const { GitHubInstallation } = require('../dist/modules/github/github-connection.model')
+const { githubReportFor, reportStates, syncGitHubReport, syncPendingGitHubReports } = require('../dist/modules/github/github-deployments')
 
 function fixture(t) {
   const original = { get: axios.get, post: axios.post, token: github.deploymentReportingToken,

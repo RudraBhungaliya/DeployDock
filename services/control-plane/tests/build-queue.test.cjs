@@ -1,9 +1,9 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { Deployment } = require('../dist/src/models/Deployment')
-const { Project } = require('../dist/src/models/Project')
-const { parseBuildMessage, publishPending, enqueueDeployment } = require('../dist/src/lib/build-queue')
-const { triggerBuildTask } = require('../dist/src/lib/build-task')
+const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { Project } = require('../dist/modules/projects/project.model')
+const { parseBuildMessage, publishPending, enqueueDeployment } = require('../dist/modules/builds/build-queue')
+const { triggerBuildTask } = require('../dist/modules/builds/build-task')
 const { ECSClient, ListTasksCommand } = require('@aws-sdk/client-ecs')
 
 test('Kafka job payloads contain only a version and deployment ID, never credentials', () => {

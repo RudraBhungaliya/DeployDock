@@ -1,6 +1,6 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { validProjectName, reservedProjectName, environmentIssue } = require('../dist/src/lib/project-settings')
+const { validProjectName, reservedProjectName, environmentIssue } = require('../dist/modules/projects/project-settings')
 
 test('project names must be routable DNS labels', () => {
   for (const name of ['app', 'my-app-2', 'a'.repeat(63)]) assert.equal(validProjectName(name), true, name)

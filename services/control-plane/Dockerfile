@@ -6,12 +6,10 @@ COPY package*.json ./
 RUN npm ci
 
 COPY tsconfig.json ./
-COPY index.ts ./
-COPY worker.ts ./
 COPY src ./src
 
 RUN npm run build
 
 EXPOSE 9000
 
-CMD ["node", "dist/index.js"]
+CMD ["node", "dist/api.js"]

@@ -1,6 +1,6 @@
 import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3'
-import { Deployment } from '../models/Deployment'
-import { Project } from '../models/Project'
+import { Deployment } from './deployment.model'
+import { Project } from '../projects/project.model'
 import { createHash } from 'node:crypto'
 
 export interface RuntimeManifest {

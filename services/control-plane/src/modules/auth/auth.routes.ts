@@ -1,11 +1,11 @@
 import { Router } from 'express'
 import bcrypt from 'bcrypt'
-import { User } from '../models/User'
-import { signToken } from '../lib/jwt'
+import { User } from './user.model'
+import { signToken } from './session-token'
 import axios from 'axios'
 import { randomBytes, timingSafeEqual } from 'crypto'
-import { tokenFields } from '../lib/github-token'
-import { appConfigured } from '../lib/github-app'
+import { tokenFields } from '../github/github-token'
+import { appConfigured } from '../github/github-app'
 
 const router = Router()
 
