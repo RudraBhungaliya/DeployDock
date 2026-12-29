@@ -171,7 +171,7 @@ services:
 
   reverse-proxy:
     <<: *service
-    build: ./s3-reverse-proxy
+    build: ./services/edge-proxy
     environment:
       <<: *aws-environment
       MONGODB_URI: mongodb://deploydock:${MONGO_APP_PASSWORD}@mongodb:27017/deploydock?authSource=deploydock

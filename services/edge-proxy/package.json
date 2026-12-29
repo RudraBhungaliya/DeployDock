@@ -1,12 +1,12 @@
 {
-  "name": "s3-reverse-proxy",
+  "name": "@deploydock/edge-proxy",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "Routes project hostnames to private S3 assets and Lambda Web Functions",
+  "main": "dist/index.js",
   "scripts": {
     "build": "tsc",
     "start": "node dist/index.js",
-    "dev": "ts-node index.ts",
+    "dev": "ts-node src/index.ts",
     "test": "npm run build && node --test tests/*.test.cjs"
   },
   "author": "",
