@@ -1,0 +1,17 @@
+{
+  "name": "@deploydock/build-worker",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Go deployment worker; Node.js is used only to build application code",
+  "scripts": {
+    "build": "go build -o dist/build-worker ./cmd/build-worker",
+    "dev": "go run ./cmd/build-worker",
+    "start": "go run ./cmd/build-worker",
+    "test": "go test ./...",
+    "test:integration": "node tests/log-pipeline.test.cjs"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {},
+  "devDependencies": {}
+}

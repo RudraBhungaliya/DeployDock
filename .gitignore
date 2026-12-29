@@ -7,7 +7,7 @@ dist/
 .next/
 .open-next/
 *.tsbuildinfo
-build-server/bin/
-build-server/*.exe
+services/build-worker/bin/
+services/build-worker/*.exe
 runtime.env
 .secrets/
