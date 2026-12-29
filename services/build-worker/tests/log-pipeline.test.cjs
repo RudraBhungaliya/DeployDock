@@ -13,7 +13,7 @@ const net = require('node:net')
 const { spawn, execFileSync } = require('node:child_process')
 const { createRequire } = require('node:module')
 const root = path.resolve(__dirname, '../../..')
-const serviceRequire = createRequire(path.join(root, 'logs-service/package.json'))
+const serviceRequire = createRequire(path.join(root, 'services/log-stream/package.json'))
 const frontendRequire = createRequire(path.join(root, 'apps/dashboard/package.json'))
 const mongoose = serviceRequire('mongoose')
 const jwt = serviceRequire('jsonwebtoken')
@@ -84,7 +84,7 @@ async function main() {
     await database.collection('deployments').insertOne({ _id: deploymentId, projectId, createdAt: new Date() })
     const jwtKey = 'ephemeral-local-test-signing-key'
     let serviceOutput = ''
-    child = spawn(process.execPath, ['dist/index.js'], { cwd: path.join(root, 'logs-service'), env: { ...process.env, REDIS_URL: redisURL, MONGODB_URI: databaseURL, SOCKET_PORT: String(socketPort), JWT_SECRET: jwtKey }, stdio: ['ignore', 'pipe', 'pipe'] })
+    child = spawn(process.execPath, ['dist/index.js'], { cwd: path.join(root, 'services/log-stream'), env: { ...process.env, REDIS_URL: redisURL, MONGODB_URI: databaseURL, SOCKET_PORT: String(socketPort), JWT_SECRET: jwtKey }, stdio: ['ignore', 'pipe', 'pipe'] })
     for (const stream of [child.stdout, child.stderr]) stream.on('data', b => { serviceOutput = (serviceOutput + b).slice(-8000) })
     for (let i = 0; i < 100 && !serviceOutput.includes('Logs service connected to MongoDB'); i++) await wait(100)
     assert.match(serviceOutput, /Logs service connected to MongoDB/)
@@ -128,7 +128,7 @@ async function main() {
     assert.ok(history.every((e, i) => e.sequence === i + 1 && e.deploymentId === deploymentId.toString()))
     const outsider = client(new mongoose.Types.ObjectId()); await event(outsider, 'connect'); const rejected = event(outsider, 'error'); outsider.emit('subscribe', channel)
     assert.match(await rejected, /Unauthorized/)
-    console.log(`PASS: Go worker -> Redis -> logs-service -> authenticated client (${live.size} live events, ${history.length} replay events); immutable S3 output and private-file exclusion verified.`)
+    console.log(`PASS: Go worker -> Redis -> log stream -> authenticated client (${live.size} live events, ${history.length} replay events); immutable S3 output and private-file exclusion verified.`)
   } finally {
     for (const socket of sockets) socket.disconnect()
     child?.kill()

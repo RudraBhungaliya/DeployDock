@@ -158,7 +158,7 @@ services:
 
   logs-service:
     <<: *service
-    build: ./logs-service
+    build: ./services/log-stream
     environment:
       MONGODB_URI: mongodb://deploydock:${MONGO_APP_PASSWORD}@mongodb:27017/deploydock?authSource=deploydock
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
