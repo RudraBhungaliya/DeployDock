@@ -3,13 +3,13 @@
   "private": true,
   "description": "Commands for working across the DeployDock services",
   "scripts": {
-    "setup": "npm --prefix services/control-plane ci && npm --prefix services/log-stream ci && npm --prefix services/edge-proxy ci && npm --prefix apps/web-dashboard ci",
+    "setup": "npm --prefix services/control-plane ci && npm --prefix services/log-stream ci && npm --prefix services/edge-proxy ci && npm --prefix apps/client ci",
     "build": "npm --prefix services/control-plane run build && npm --prefix services/log-stream run build && npm --prefix services/edge-proxy run build && npm --prefix services/build-worker run build",
-    "test": "npm --prefix services/control-plane test && npm --prefix services/edge-proxy test && npm --prefix services/log-stream run build && npm --prefix apps/web-dashboard test && npm --prefix apps/web-dashboard run typecheck && npm --prefix services/build-worker test",
+    "test": "npm --prefix services/control-plane test && npm --prefix services/edge-proxy test && npm --prefix services/log-stream run build && npm --prefix apps/client test && npm --prefix apps/client run typecheck && npm --prefix services/build-worker test",
     "test:e2e": "node --test tests/e2e/deployment-flow.test.cjs",
     "dev:api": "npm --prefix services/control-plane run dev",
     "dev:logs": "npm --prefix services/log-stream run dev",
-    "dev:dashboard": "npm --prefix apps/web-dashboard run dev",
-    "preview": "npm --prefix apps/web-dashboard run preview"
+    "dev:dashboard": "npm --prefix apps/client run dev",
+    "preview": "npm --prefix apps/client run preview"
   }
 }

@@ -52,7 +52,7 @@ GitHub sends push events to the API, not directly to Kafka. Container build conc
 
 ## Platform architecture
 
-- Frontend: Next.js, React, TypeScript, and Tailwind CSS.
+- Client: Next.js, React, TypeScript, and Tailwind CSS.
 - API: Node.js, Express, and TypeScript.
 - Authentication and project data: GitHub App integration, JWT sessions, and MongoDB.
 - Build queue: Apache Kafka with a durable MongoDB deployment outbox.

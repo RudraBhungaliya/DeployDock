@@ -8,7 +8,7 @@ import { appConfigured, appJWT, appUserToken, githubGet, pages, repositoryFromUR
 
 const router = Router()
 router.get('/install/callback', async (req, res) => {
-    const frontend = process.env.FRONTEND_URL || 'http://localhost:3000'
+    const clientUrl = process.env.FRONTEND_URL || 'http://localhost:3000'
     let returnPath = '/launch'
     try {
         if (typeof req.query.state !== 'string' || !/^[a-f0-9]{64}$/.test(req.query.state)) throw new Error('Invalid connection state')
@@ -37,10 +37,10 @@ router.get('/install/callback', async (req, res) => {
             project.gitUrl = repo.clone_url
             await project.save()
         }
-        res.redirect(`${frontend}${returnPath}?github=connected`)
+        res.redirect(`${clientUrl}${returnPath}?github=connected`)
     } catch (err: any) {
         const message = err instanceof GitHubAccessError ? err.message : (err.message || 'Could not connect GitHub repositories')
-        res.redirect(`${frontend}${returnPath}?githubError=${encodeURIComponent(message)}`)
+        res.redirect(`${clientUrl}${returnPath}?githubError=${encodeURIComponent(message)}`)
     }
 })
 

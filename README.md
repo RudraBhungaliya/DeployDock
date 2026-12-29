@@ -124,7 +124,7 @@ Next.js uses one project hostname for both pages and backend routes. Only `/_nex
 
 | Layer | Technology |
 |-------|------------|
-| **Frontend** | Next.js, React, TypeScript, Tailwind CSS, Framer Motion |
+| **Client** | Next.js, React, TypeScript, Tailwind CSS, Framer Motion |
 | **API Server** | Node.js, Express, TypeScript, JWT |
 | **Build Queue** | Apache Kafka, MongoDB deployment outbox |
 | **Deployment Worker** | Node.js, Kafka consumer, AWS ECS SDK |
@@ -376,15 +376,15 @@ MongoDB, Redis, and Kafka use persistent Docker volumes. `infra/database/init-ap
 
 ### Dashboard
 
-The public website and dashboard are in **`apps/web-dashboard`**:
+The public website and dashboard are in **`apps/client`**:
 
 ```bash
-cd apps/web-dashboard
+cd apps/client
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. Values in `apps/web-dashboard/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `apps/web-dashboard/.env.local`:
+Open `http://localhost:3000`. Values in `apps/client/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `apps/client/.env.local`:
 
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:9000
@@ -409,12 +409,12 @@ GITHUB_APP_CALLBACK_URL=http://localhost:9000/auth/github-app/callback
 
 The API logs `Build queue unavailable` until Kafka is reachable; deployments stay queued in MongoDB. Real builds also need the AWS resources, and Fargate must be able to reach the API over public HTTPS.
 
-For frontend hosting, set the project's Root Directory to **`apps/web-dashboard`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
+For client hosting, set the project's Root Directory to **`apps/client`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
 
 To explore the UI locally without GitHub or AWS:
 
 ```bash
-cd apps/web-dashboard
+cd apps/client
 npm run preview
 ```
 
@@ -460,7 +460,7 @@ Live deployment checks have covered 15 application cases: Angular, React/Vite, V
 ```text
 DeployDock/
 ├── apps/
-│   └── web-dashboard/           # Public website, dashboard, deployment wizard
+│   └── client/                  # Public website, dashboard, deployment wizard
 ├── services/
 │   ├── control-plane/           # API and deployment worker (one image, two processes)
 │   │   └── src/

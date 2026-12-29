@@ -5,10 +5,10 @@ const os = require('node:os')
 const path = require('node:path')
 const { execFileSync } = require('node:child_process')
 
-test('apps/web-dashboard/.env.local overrides the shared root .env, which fills the gaps', t => {
+test('apps/client/.env.local overrides the shared root .env, which fills the gaps', t => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'deploydock-env-'))
   t.after(() => fs.rmSync(root, { recursive: true, force: true }))
-  const web = path.join(root, 'apps/web-dashboard'); fs.mkdirSync(web, { recursive: true })
+  const web = path.join(root, 'apps/client'); fs.mkdirSync(web, { recursive: true })
   fs.symlinkSync(path.join(__dirname, '../node_modules'), path.join(web, 'node_modules'))
   fs.copyFileSync(path.join(__dirname, '../next.config.mjs'), path.join(web, 'next.config.mjs'))
   fs.writeFileSync(path.join(root, '.env'), 'NEXT_PUBLIC_API_URL=https://api.example.test\nNEXT_PUBLIC_LOGS_URL=https://logs.example.test\nBASE_DOMAIN=example.test\n')

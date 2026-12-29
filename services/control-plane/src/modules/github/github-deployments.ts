@@ -19,9 +19,9 @@ export function githubReportFor(project: any, deploymentId: string): IGitHubRepo
     if (process.env.GITHUB_DEPLOYMENTS_ENABLED === 'false' || !project.githubInstallationId || !project.githubRepositoryId) return
     try {
         const source = repositoryFromURL(project.gitUrl)
-        const frontend = new URL(process.env.FRONTEND_URL || 'https://deploydock.dev')
-        if (!['http:', 'https:'].includes(frontend.protocol)) throw new Error('Invalid frontend URL')
-        const log = new URL(`/project/${encodeURIComponent(project.slug)}`, frontend)
+        const clientUrl = new URL(process.env.FRONTEND_URL || 'https://deploydock.dev')
+        if (!['http:', 'https:'].includes(clientUrl.protocol)) throw new Error('Invalid client URL')
+        const log = new URL(`/project/${encodeURIComponent(project.slug)}`, clientUrl)
         log.searchParams.set('deployment', deploymentId)
         return { installationId: project.githubInstallationId, repositoryId: project.githubRepositoryId,
             ...source, environment: `DeployDock / ${project.slug}`, logUrl: log.href,

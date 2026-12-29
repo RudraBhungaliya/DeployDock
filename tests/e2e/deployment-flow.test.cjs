@@ -21,7 +21,7 @@ const { createRequire } = require('node:module')
 
 const root = path.resolve(__dirname, '../..')
 const apiRequire = createRequire(path.join(root, 'services/control-plane/package.json'))
-const webRequire = createRequire(path.join(root, 'apps/web-dashboard/package.json'))
+const clientRequire = createRequire(path.join(root, 'apps/client/package.json'))
 const required = ['KAFKA_BROKERS', 'MONGO_TEST_URL', 'REDIS_TEST_URL', 'BUILD_WORKER_BINARY']
 const missing = required.filter(name => !process.env[name])
 const source = { url: 'https://github.com/octocat/Spoon-Knife.git', id: 1300192, commit: 'd0dd1f61b33d64e29d8bc1372a94ef6a2fee76a9' }
@@ -42,7 +42,7 @@ function decodeChunks(raw, encoding = '') {
 
 test('a deployment goes live, and a failed one leaves it live', { skip: missing.length ? `set ${missing.join(', ')}` : false, timeout: 90000 }, async t => {
   const mongoose = apiRequire('mongoose'), jwt = apiRequire('jsonwebtoken')
-  const { io } = webRequire('socket.io-client')
+  const { io } = clientRequire('socket.io-client')
   const slug = `e2e-${process.pid}`, secret = 'e2e-session-secret'
   const work = fs.mkdtempSync(path.join(os.tmpdir(), 'deploydock-e2e-'))
   const [apiPort, logsPort, proxyPort] = [await freePort(), await freePort(), await freePort()]
