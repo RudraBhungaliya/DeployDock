@@ -1,5 +1,5 @@
 {
-  "name": "api-server",
+  "name": "@deploydock/control-plane",
   "version": "1.0.0",
   "description": "DeployDock API, GitHub App integration and Kafka deployment dispatch",
   "main": "dist/index.js",

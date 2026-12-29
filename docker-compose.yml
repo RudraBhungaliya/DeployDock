@@ -88,7 +88,7 @@ services:
   api-server:
     <<: *service
     stop_grace_period: 30s
-    build: ./api-server
+    build: ./services/control-plane
     environment:
       <<: *aws-environment
       PORT: "9000"
@@ -134,7 +134,7 @@ services:
   deployment-worker:
     <<: *service
     stop_grace_period: 60s
-    build: ./api-server
+    build: ./services/control-plane
     command: [node, dist/worker.js]
     environment:
       <<: *aws-environment
