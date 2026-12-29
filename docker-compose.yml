@@ -61,7 +61,7 @@ services:
     command: [mongod, --wiredTigerCacheSizeGB, "0.35"]
     volumes:
       - mongo-data:/data/db
-      - ./infra/mongodb/init-app-user.js:/docker-entrypoint-initdb.d/deploydock.js:ro
+      - ./infra/database/init-app-user.js:/docker-entrypoint-initdb.d/deploydock.js:ro
     healthcheck:
       test: [CMD-SHELL, 'mongosh --quiet --username admin --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"']
       interval: 10s

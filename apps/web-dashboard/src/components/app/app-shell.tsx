@@ -7,7 +7,7 @@ import { Boxes, House, LogOut, Menu, Plus } from "lucide-react";
 import { Logo } from "@/components/site/logo";
 import { Sheet } from "@/components/ui/sheet";
 import { buttonStyles } from "@/components/ui/button";
-import { useAuth } from "@/context/AuthContext";
+import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/cn";
 
 const nav = [

@@ -21,7 +21,7 @@ const { createRequire } = require('node:module')
 
 const root = path.resolve(__dirname, '../..')
 const apiRequire = createRequire(path.join(root, 'services/control-plane/package.json'))
-const webRequire = createRequire(path.join(root, 'apps/dashboard/package.json'))
+const webRequire = createRequire(path.join(root, 'apps/web-dashboard/package.json'))
 const required = ['KAFKA_BROKERS', 'MONGO_TEST_URL', 'REDIS_TEST_URL', 'BUILD_WORKER_BINARY']
 const missing = required.filter(name => !process.env[name])
 const source = { url: 'https://github.com/octocat/Spoon-Knife.git', id: 1300192, commit: 'd0dd1f61b33d64e29d8bc1372a94ef6a2fee76a9' }

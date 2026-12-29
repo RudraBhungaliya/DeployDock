@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { Plus, RefreshCw, Rocket } from "lucide-react";
-import ProtectedRoute from "@/components/ProtectedRoute";
+import ProtectedRoute from "@/components/auth/protected-route";
 import { AppShell } from "@/components/app/app-shell";
 import { ProjectCard } from "@/components/app/project-card";
 import { CommandMenu } from "@/components/app/command-menu";

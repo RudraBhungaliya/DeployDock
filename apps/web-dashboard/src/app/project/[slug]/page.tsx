@@ -13,7 +13,7 @@ import {
   RefreshCw,
   RotateCw,
 } from "lucide-react";
-import ProtectedRoute from "@/components/ProtectedRoute";
+import ProtectedRoute from "@/components/auth/protected-route";
 import { AppShell } from "@/components/app/app-shell";
 import { GitHubButton } from "@/components/auth/github-button";
 import { LogStream } from "@/components/app/log-stream";

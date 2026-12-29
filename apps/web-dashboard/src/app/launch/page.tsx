@@ -18,7 +18,7 @@ import {
   Triangle,
   X,
 } from "lucide-react";
-import ProtectedRoute from "@/components/ProtectedRoute";
+import ProtectedRoute from "@/components/auth/protected-route";
 import { AppShell } from "@/components/app/app-shell";
 import { FolderPicker } from "@/components/app/folder-picker";
 import { GitHubButton } from "@/components/auth/github-button";

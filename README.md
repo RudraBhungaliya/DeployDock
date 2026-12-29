@@ -372,19 +372,19 @@ docker compose up -d --build
 docker compose ps
 ```
 
-MongoDB, Redis, and Kafka use persistent Docker volumes. `infra/mongodb/init-app-user.js` creates the application database user on MongoDB's first startup.
+MongoDB, Redis, and Kafka use persistent Docker volumes. `infra/database/init-app-user.js` creates the application database user on MongoDB's first startup.
 
 ### Dashboard
 
-The public website and dashboard are in **`apps/dashboard`**:
+The public website and dashboard are in **`apps/web-dashboard`**:
 
 ```bash
-cd apps/dashboard
+cd apps/web-dashboard
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. Values in `apps/dashboard/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `apps/dashboard/.env.local`:
+Open `http://localhost:3000`. Values in `apps/web-dashboard/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `apps/web-dashboard/.env.local`:
 
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:9000
@@ -409,12 +409,12 @@ GITHUB_APP_CALLBACK_URL=http://localhost:9000/auth/github-app/callback
 
 The API logs `Build queue unavailable` until Kafka is reachable; deployments stay queued in MongoDB. Real builds also need the AWS resources, and Fargate must be able to reach the API over public HTTPS.
 
-For frontend hosting, set the project's Root Directory to **`apps/dashboard`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
+For frontend hosting, set the project's Root Directory to **`apps/web-dashboard`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
 
 To explore the UI locally without GitHub or AWS:
 
 ```bash
-cd apps/dashboard
+cd apps/web-dashboard
 npm run preview
 ```
 
@@ -460,7 +460,7 @@ Live deployment checks have covered 15 application cases: Angular, React/Vite, V
 ```text
 DeployDock/
 ├── apps/
-│   └── dashboard/               # Public website, dashboard, deployment wizard
+│   └── web-dashboard/           # Public website, dashboard, deployment wizard
 ├── services/
 │   ├── control-plane/           # API and deployment worker (one image, two processes)
 │   │   └── src/
@@ -479,7 +479,7 @@ DeployDock/
 │   └── edge-proxy/              # Project hostname to S3 or Web Function
 ├── infra/
 │   ├── gateway/                 # Caddy image and Caddyfile
-│   └── mongodb/                 # First-start database user
+│   └── database/                # First-start database user
 ├── scripts/                     # Publish the build worker image to ECR
 ├── tests/e2e/                   # Whole-platform deployment test
 ├── docs/architecture/           # Diagram and design principles
