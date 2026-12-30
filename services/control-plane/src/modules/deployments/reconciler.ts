@@ -3,18 +3,28 @@ import { s3Client } from '../../storage/artifact-store'
 import { Deployment } from './deployment.model'
 import { Project } from '../projects/project.model'
 import { publishResult } from './deployment-result'
+import { stopPendingBuilds } from './cancellation'
+import { pruneOldDeployments, removeDeletedProjects } from './cleanup'
 
 const region = process.env.AWS_REGION || 'ap-south-1'
 const ecs = new ECSClient({ region, endpoint: process.env.AWS_ECS_ENDPOINT || undefined })
 let running = false
 // A task can be briefly missing from DescribeTasks right after RunTask.
 const missingTaskGraceMs = 5 * 60000
+// The worker's own stage limits end a build within an hour. A task running far
+// beyond that is stuck and would hold a build slot forever.
+const stuckBuildMs = 2 * 3600000
 const missingSince = new Map<string, number>()
 
 async function reconcileDeployment(deployment: any) {
     const project = await Project.findById(deployment.projectId)
-    if (!project) return
+    if (!project || project.deletingAt) return
     try { await publishResult(s3Client, project, deployment); return } catch { /* result is not ready */ }
+    if (deployment.startedAt && Date.now() - deployment.startedAt.getTime() > stuckBuildMs) {
+        await Deployment.updateOne({ _id: deployment._id, status: { $in: ['PENDING', 'BUILDING'] } }, { $set: { status: 'FAILED', stopPending: true,
+            finishedAt: new Date(), failureReason: 'The build did not finish within two hours and was stopped.' } })
+        return
+    }
     let stopped = false
     let stopReason = 'Build stopped without a verified deployment result. Check build logs.'
     if (deployment.taskArn?.startsWith('local:')) {
@@ -34,7 +44,7 @@ async function reconcileDeployment(deployment: any) {
         missingSince.delete(deployment._id.toString())
         // Exit code zero alone cannot prove a runtime was deployed.
         try { await publishResult(s3Client, project, deployment) }
-        catch { await Deployment.updateOne({ _id: deployment._id, status: { $in: ['PENDING', 'BUILDING'] } }, { $set: { status: 'FAILED', failureReason: stopReason } }) }
+        catch { await Deployment.updateOne({ _id: deployment._id, status: { $in: ['PENDING', 'BUILDING'] } }, { $set: { status: 'FAILED', finishedAt: new Date(), failureReason: stopReason } }) }
     }
 }
 
@@ -53,6 +63,21 @@ export async function reconcileOnce() {
 }
 
 export function startReconciler() {
-    const timer = setInterval(() => { reconcileOnce().catch(() => console.error('Deployment reconciliation failed')) }, 30000)
-    timer.unref()
+    const repeat = (task: () => Promise<void>, delay: number, failure: string) => {
+        let busy = false
+        const timer = setInterval(() => {
+            if (busy) return
+            busy = true
+            task().catch(() => console.error(failure)).finally(() => { busy = false })
+        }, delay)
+        timer.unref()
+        return timer
+    }
+    const timers = [
+        repeat(reconcileOnce, 30000, 'Deployment reconciliation failed'),
+        repeat(stopPendingBuilds, 15000, 'Stopping cancelled builds failed'),
+        repeat(removeDeletedProjects, 15000, 'Project cleanup failed'),
+        repeat(pruneOldDeployments, 3600000, 'Deployment retention failed'),
+    ]
+    return () => timers.forEach(clearInterval)
 }

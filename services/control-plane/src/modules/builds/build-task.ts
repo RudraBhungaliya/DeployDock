@@ -1,5 +1,6 @@
 import { ECSClient, ListTasksCommand, RunTaskCommand } from '@aws-sdk/client-ecs'
 import { Deployment } from '../deployments/deployment.model'
+import { encryptionKey, seal, unseal } from '../../config/secrets'
 
 const ecs = new ECSClient({ region: process.env.AWS_REGION || 'ap-south-1', maxAttempts: 3,
     endpoint: process.env.AWS_ECS_ENDPOINT || undefined })
@@ -7,8 +8,17 @@ let launchQueue: Promise<void> = Promise.resolve()
 export class BuildCapacityError extends Error {}
 export class BuildConfigurationError extends Error {}
 
+// The saved request contains application settings, so it is encrypted like them.
+const sealRequest = (request: any) => encryptionKey() ? { sealed: seal(JSON.stringify(request)) } : request
+const unsealRequest = (stored: any) => stored?.sealed ? JSON.parse(unseal(stored.sealed)) : stored
+
+export function applicationEnvironment(project: any): Record<string, string> {
+    const stored = project.envVars instanceof Map ? Object.fromEntries(project.envVars) : (project.envVars || {})
+    return Object.fromEntries(Object.entries(stored).map(([key, value]) => [key, unseal(String(value))]))
+}
+
 export async function triggerBuildTask(project: any, deployment: any, sourceAuthorization: string, heartbeat: () => Promise<void> = async () => {}) {
-    const applicationEnv = project.envVars instanceof Map ? Object.fromEntries(project.envVars) : (project.envVars || {})
+    const applicationEnv = applicationEnvironment(project)
     const callbackBase = process.env.BUILD_CALLBACK_BASE_URL || 'https://api.deploydock.dev'
     const env: Record<string, string> = {
         GIT_REPOSITORY__URL: project.gitUrl,
@@ -55,7 +65,7 @@ export async function triggerBuildTask(project: any, deployment: any, sourceAuth
             failureReason = 'Build settings exceed the ECS task override limit'
             throw new BuildConfigurationError('Build settings exceed the ECS task override limit')
         }
-        let request = deployment.dispatchRequest
+        let request = unsealRequest(deployment.dispatchRequest)
         if (!request) {
             request = {
                 cluster, taskDefinition, launchType: 'FARGATE', platformVersion: '1.4.0',
@@ -65,14 +75,18 @@ export async function triggerBuildTask(project: any, deployment: any, sourceAuth
             }
             // Reuse the exact ECS request after an uncertain SDK response. The
             // client token alone is insufficient if credentials/settings change.
-            await Deployment.updateOne({ _id: deployment._id }, { $set: { dispatchRequest: request } })
+            await Deployment.updateOne({ _id: deployment._id }, { $set: { dispatchRequest: sealRequest(request) } })
             deployment.dispatchRequest = request
         }
         await heartbeat()
         const result = await ecs.send(new RunTaskCommand(request), { abortSignal: AbortSignal.timeout(30000) })
         const taskArn = result.tasks?.[0]?.taskArn
         if (!taskArn || result.failures?.length) throw new Error('ECS did not start the build task')
-        await Deployment.updateOne({ _id: deployment._id, status: 'PENDING' }, { $set: { taskArn, status: 'BUILDING' }, $unset: { dispatchLeaseUntil: 1 } })
+        // A confirmed launch no longer needs the saved request and its settings.
+        const started = await Deployment.updateOne({ _id: deployment._id, status: 'PENDING' },
+            { $set: { taskArn, status: 'BUILDING', startedAt: new Date() }, $unset: { dispatchLeaseUntil: 1, dispatchRequest: 1 } })
+        // Cancelled while ECS was starting the task: record it so it is stopped.
+        if (started.matchedCount === 0) await Deployment.updateOne({ _id: deployment._id }, { $set: { taskArn, stopPending: true } })
         return taskArn
     } catch (error) {
         if (error instanceof BuildCapacityError || error instanceof BuildConfigurationError) throw error

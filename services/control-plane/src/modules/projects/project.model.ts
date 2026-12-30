@@ -19,6 +19,9 @@ export interface IProject extends Document {
     autoDeploy?: boolean
     watchPaths?: string[]
     deploymentTarget?: 'auto' | 'static' | 'nextjs-web' | 'nodejs-web'
+    deletingAt?: Date
+    cleanupAt?: Date
+    cleanupAttempts?: number
     createdAt: Date
     updatedAt: Date
 }
@@ -41,8 +44,20 @@ const ProjectSchema = new Schema<IProject>({
     autoDeploy: { type: Boolean, default: true },
     watchPaths: { type: [String], default: [] },
     deploymentTarget: { type: String, enum: ['auto', 'static', 'nextjs-web', 'nodejs-web'], default: 'auto' },
+    // Deletion hides the project at once; its files are removed in the background.
+    deletingAt: Date,
+    cleanupAt: Date,
+    cleanupAttempts: Number,
 }, { timestamps: true })
 
 ProjectSchema.index({ userId: 1 })
+ProjectSchema.index({ cleanupAt: 1 }, { sparse: true })
+
+// Environment values are write-only: responses list the names, never the values.
+ProjectSchema.set('toJSON', { transform(doc, value: Record<string, any>) {
+    value.envKeys = Array.from(doc.envVars?.keys() || []).sort()
+    for (const key of ['envVars', 'deletingAt', 'cleanupAt', 'cleanupAttempts']) delete value[key]
+    return value
+} })
 
 export const Project = mongoose.model<IProject>('Project', ProjectSchema)

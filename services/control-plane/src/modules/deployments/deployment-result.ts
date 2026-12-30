@@ -18,6 +18,12 @@ export interface RuntimeManifest {
     architecture?: string
 }
 
+// Must match FunctionName in services/build-worker/internal/infra/runtime.go.
+export function webFunctionName(slug: string, deploymentId: string) {
+    const hash = createHash('sha256').update(deploymentId).digest('hex').slice(0, 12)
+    return `dd-${slug.slice(0, 20).replace(/-+$/, '')}-${hash}-web`
+}
+
 export function validateResult(value: any, slug: string, deploymentId: string) {
     if (!value || !['SUCCESS', 'FAILED'].includes(value.status)) throw new Error('Invalid deployment result')
     if (value.status === 'SUCCESS') {
@@ -27,8 +33,7 @@ export function validateResult(value: any, slug: string, deploymentId: string) {
             throw new Error('Invalid deployment manifest')
         }
         if (m.target !== 'static') {
-            const hash = createHash('sha256').update(deploymentId).digest('hex').slice(0, 12)
-            if (m.functionName !== `dd-${slug.slice(0, 20).replace(/-+$/, '')}-${hash}-web` ||
+            if (m.functionName !== webFunctionName(slug, deploymentId) ||
                 !/^[a-z]{2}(?:-gov)?-[a-z]+-\d$/.test(m.region)) throw new Error('Invalid Web Function routing metadata')
             let endpoint: URL
             try { endpoint = new URL(m.endpointUrl || '') } catch { throw new Error('Invalid Web Function endpoint') }
@@ -53,11 +58,11 @@ export async function publishResult(client: S3Client, project: any, deployment: 
     // only after reading the worker's result from private S3 using API IAM.
     const result = await readResult(client, project.slug, deployment._id.toString())
     const update = await Deployment.updateOne({ _id: deployment._id, status: { $in: ['PENDING', 'BUILDING'] } }, {
-        $set: { status: result.status, runtime: result.manifest, failureReason: result.status === 'FAILED' ? (result.message || 'Build failed').slice(0, 2000) : undefined }
+        $set: { status: result.status, finishedAt: new Date(), runtime: result.manifest, failureReason: result.status === 'FAILED' ? (result.message || 'Build failed').slice(0, 2000) : undefined }
     })
     if (result.status === 'SUCCESS' && (update.modifiedCount > 0 || deployment.status === 'SUCCESS')) {
         // A slower old build must never roll a newer requested deployment back.
-        await Project.updateOne({ _id: project._id, latestDeployment: deployment._id }, { $set: { currentDeployment: deployment._id } })
+        await Project.updateOne({ _id: project._id, latestDeployment: deployment._id, deletingAt: null }, { $set: { currentDeployment: deployment._id } })
     }
     return result
 }

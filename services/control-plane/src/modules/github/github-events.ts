@@ -25,7 +25,7 @@ export async function processDelivery(receipt: any) {
     const state = await GitHubInstallation.findOne({ installationId: event.installationId })
     if (state?.deleted || state?.suspended) return
     const projects = await Project.find({ githubRepositoryId: event.repositoryId, githubInstallationId: event.installationId,
-        branch: event.ref.slice('refs/heads/'.length), autoDeploy: true })
+        branch: event.ref.slice('refs/heads/'.length), autoDeploy: true, deletingAt: null })
     for (const project of projects) {
         await GitHubDelivery.updateOne({ _id: receipt._id }, { $set: { leaseUntil: new Date(Date.now() + 300000) } })
         if (event.deleted) { project.autoDeploy = false; await project.save(); continue }
@@ -48,7 +48,7 @@ export async function processDelivery(receipt: any) {
             } catch { relevant = true }
         }
         if (current?.commitHash === event.after) continue
-        if (relevant) await enqueueDeployment(project, event.after, 'push')
+        if (relevant) await enqueueDeployment(project, event.after, 'push', head.commit?.message)
     }
 }
 

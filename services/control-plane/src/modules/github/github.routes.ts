@@ -25,7 +25,7 @@ router.get('/install/callback', async (req, res) => {
         if (!repos.length) throw new Error('No selected repositories are accessible to your GitHub account.')
         await GitHubInstallation.updateOne({ installationId: id }, { $set: { deleted: false, suspended: false } }, { upsert: true })
         if (connection.projectSlug) {
-            const project = await Project.findOne({ slug: connection.projectSlug, userId: connection.userId })
+            const project = await Project.findOne({ slug: connection.projectSlug, userId: connection.userId, deletingAt: null })
             if (!project) throw new Error('Project not found')
             const source = repositoryFromURL(project.gitUrl)
             const repo = repos.find(item => project.githubRepositoryId
@@ -51,7 +51,7 @@ router.post('/install/start', async (req, res) => {
         await appUserToken(await User.findById(res.locals.authUser.userId))
         let projectSlug: string | undefined
         if (req.body.projectSlug) {
-            const project = await Project.findOne({ slug: req.body.projectSlug, userId: res.locals.authUser.userId })
+            const project = await Project.findOne({ slug: req.body.projectSlug, userId: res.locals.authUser.userId, deletingAt: null })
             if (!project) return res.sendStatus(404)
             projectSlug = project.slug
         }

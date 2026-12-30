@@ -13,7 +13,7 @@ export const GitHubInstallation = mongoose.model('GitHubInstallation', new Schem
     deleted: { type: Boolean, default: false }
 }, { timestamps: true }))
 
-export const GitHubDelivery = mongoose.model('GitHubDelivery', new Schema({
+const deliverySchema = new Schema({
     deliveryId: { type: String, required: true, unique: true },
     event: { type: String, required: true },
     payload: { type: Schema.Types.Mixed, required: true },
@@ -22,4 +22,7 @@ export const GitHubDelivery = mongoose.model('GitHubDelivery', new Schema({
     attempts: { type: Number, default: 0 },
     retryAt: Date,
     lastError: String
-}, { timestamps: true }))
+}, { timestamps: true })
+// Processed receipts only prevent duplicates. GitHub redelivers for three days.
+deliverySchema.index({ processedAt: 1 }, { expireAfterSeconds: 30 * 86400 })
+export const GitHubDelivery = mongoose.model('GitHubDelivery', deliverySchema)

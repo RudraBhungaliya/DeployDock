@@ -1,15 +1,17 @@
-FROM node:24-bookworm-slim
-
+FROM node:24-bookworm-slim AS build
 WORKDIR /app
-
 COPY package*.json ./
 RUN npm ci
-
 COPY tsconfig.json ./
 COPY src ./src
+RUN npm run build && npm prune --omit=dev
 
-RUN npm run build
-
+FROM node:24-bookworm-slim
+ENV NODE_ENV=production
+WORKDIR /app
+COPY --from=build /app/package.json ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/dist ./dist
+# Runs as root because the mounted GitHub App key is readable only by its owner.
 EXPOSE 9000
-
 CMD ["node", "dist/api.js"]

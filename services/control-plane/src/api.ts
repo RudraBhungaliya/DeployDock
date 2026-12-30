@@ -1,6 +1,9 @@
 import { loadEnvironment } from './config/environment'
 loadEnvironment()
 
+import { encryptionKey } from './config/secrets'
+import { sealStoredSecrets } from './database/seal-stored-secrets'
+import { Project } from './modules/projects/project.model'
 import { connectDB } from './database/connection'
 import { startReconciler } from './modules/deployments/reconciler'
 import { startBuildPublisher } from './modules/builds/build-queue'
@@ -19,20 +22,29 @@ if (!process.env.JWT_SECRET) {
     process.exit(1)
 }
 
+try { encryptionKey() } catch (error: any) { console.error(error.message); process.exit(1) }
+
 connectDB()
     .then(async () => {
-        await Promise.all([Deployment.init(), GitHubConnection.init(), GitHubDelivery.init(), GitHubInstallation.init(), User.init()])
-        startReconciler()
+        await Promise.all([Deployment.init(), Project.init(), GitHubConnection.init(), GitHubDelivery.init(), GitHubInstallation.init(), User.init()])
+        await sealStoredSecrets()
+        const stopReconciler = startReconciler()
         const stopPublisher = startBuildPublisher()
         const stopEvents = startGitHubEvents()
         const stopReports = startGitHubDeploymentReporter()
         const server = createApp().listen(PORT, () => console.log(`API Server running on port ${PORT}`))
-        process.once('SIGTERM', () => {
+        let stopping = false
+        const shutdown = () => {
+            if (stopping) return
+            stopping = true
             stopEvents()
+            stopReconciler()
             setTimeout(() => process.exit(1), 25000).unref()
             void Promise.all([stopPublisher(), stopReports(), new Promise<void>(resolve => server.close(() => resolve()))])
                 .then(() => mongoose.disconnect()).then(() => process.exit(0))
-        })
+        }
+        process.once('SIGTERM', shutdown)
+        process.once('SIGINT', shutdown)
     })
     .catch(() => { console.error('API initialization failed'); process.exit(1) })
 

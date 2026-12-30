@@ -1,5 +1,9 @@
 import express from 'express'
 import cors from 'cors'
+import helmet from 'helmet'
+import mongoose from 'mongoose'
+import { createLimits } from './http/limits'
+import { requestLog } from './http/request-log'
 import authRoutes from './modules/auth/auth.routes'
 import projectRoutes from './modules/projects/projects.routes'
 import githubRoutes from './modules/github/github.routes'
@@ -10,6 +14,12 @@ import buildSourceRoutes from './modules/builds/build-source.routes'
 // Builds the HTTP application. Startup, background loops and shutdown are in api.ts.
 export function createApp() {
     const app = express()
+    const limits = createLimits()
+    app.disable('x-powered-by')
+    // Caddy is the only proxy in front of the API and sets the client address.
+    app.set('trust proxy', 1)
+    app.use(requestLog)
+    app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }))
 
     const allowedOrigins = [
         'https://deploydock.dev',
@@ -29,7 +39,7 @@ export function createApp() {
     app.use('/webhooks', githubWebhookRoutes)
     app.use(express.json())
 
-    app.use('/auth', authRoutes)
+    app.use('/auth', limits.signIn, authRoutes)
     app.use('/projects', projectRoutes)
     app.use('/github', githubRoutes)
     app.use('/internal/builds', buildWorkerRoutes)
@@ -38,6 +48,18 @@ export function createApp() {
     app.get('/health', (req, res) => {
         res.json({ status: 'ok' })
     })
+
+    // Liveness never depends on other services. Readiness does, so Compose and
+    // monitoring can tell a stopped process from an unreachable database.
+    app.get('/ready', async (_req, res) => {
+        try {
+            if (mongoose.connection.readyState !== 1) throw new Error('Not connected')
+            await mongoose.connection.db!.admin().ping({ timeoutMS: 2000 })
+            res.json({ status: 'ready' })
+        } catch { res.status(503).json({ status: 'unavailable' }) }
+    })
+
+    app.use((_req, res) => { res.status(404).json({ error: 'Not found' }) })
 
     // Malformed or oversized bodies are client errors; never return stack traces.
     app.use((err: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {

@@ -36,12 +36,12 @@ export function parseBuildMessage(value: string): BuildMessage {
     return data
 }
 
-export async function enqueueDeployment(project: any, commitHash: string, trigger: 'manual' | 'push' = 'manual') {
+export async function enqueueDeployment(project: any, commitHash: string, trigger: 'manual' | 'push' = 'manual', message = '') {
     if (!/^[a-f0-9]{40}$/.test(commitHash)) throw new Error('A verified source commit is required')
     let deployment
     const id = new mongoose.Types.ObjectId()
     try { deployment = await Deployment.create({ _id: id, projectId: project._id, status: 'PENDING', commitHash, trigger,
-        githubReport: githubReportFor(project, id.toString()) }) }
+        commitMessage: message.split('\n')[0].trim().slice(0, 200) || undefined, githubReport: githubReportFor(project, id.toString()) }) }
     catch (err: any) {
         if (trigger !== 'push' || err.code !== 11000) throw err
         deployment = await Deployment.findOne({ projectId: project._id, commitHash, trigger })

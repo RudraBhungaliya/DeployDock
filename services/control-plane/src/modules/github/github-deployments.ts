@@ -10,7 +10,7 @@ const descriptions: Record<ReportState, string> = {
     in_progress: 'DeployDock: build in progress',
     success: 'DeployDock: deployment is live',
     failure: 'DeployDock: build failed; the previous live site is unchanged',
-    inactive: 'DeployDock: superseded by another deployment',
+    inactive: 'DeployDock: cancelled or replaced by another deployment',
 }
 
 // Saved with the build's outbox record, without making any GitHub requests.
@@ -34,6 +34,7 @@ export function reportStates(deployment: any, project: any): ReportState[] {
     const states: ReportState[] = ['queued']
     if (deployment.taskArn) states.push('in_progress')
     if (deployment.status === 'FAILED') states.push('failure')
+    if (deployment.status === 'CANCELLED') states.push('inactive')
     if (deployment.status === 'SUCCESS') {
         if (String(project?.currentDeployment) === String(deployment._id)) states.push('success')
         // Status and promotion are separate writes. Wait for promotion when this

@@ -43,9 +43,10 @@ const GitHubReportSchema = new Schema<IGitHubReport>({
 export interface IDeployment extends Document {
     _id: mongoose.Types.ObjectId
     projectId: mongoose.Types.ObjectId
-    status: 'PENDING' | 'BUILDING' | 'SUCCESS' | 'FAILED'
+    status: 'PENDING' | 'BUILDING' | 'SUCCESS' | 'FAILED' | 'CANCELLED'
     logUrl?: string
     commitHash?: string
+    commitMessage?: string
     taskArn?: string
     runtime?: Record<string, any>
     failureReason?: string
@@ -54,6 +55,12 @@ export interface IDeployment extends Document {
     queueLeaseUntil?: Date
     dispatchLeaseUntil?: Date
     dispatchAttempts?: number
+    dispatchFailures?: number
+    startedAt?: Date
+    finishedAt?: Date
+    stopPending?: boolean
+    prunedAt?: Date
+    pruned?: boolean
     dispatchRequest?: Record<string, any>
     cloneAuthHash?: string
     cloneAuthExpiresAt?: Date
@@ -65,9 +72,10 @@ export interface IDeployment extends Document {
 
 const DeploymentSchema = new Schema<IDeployment>({
     projectId: { type: Schema.Types.ObjectId, ref: 'Project', required: true },
-    status: { type: String, enum: ['PENDING', 'BUILDING', 'SUCCESS', 'FAILED'], default: 'PENDING' },
+    status: { type: String, enum: ['PENDING', 'BUILDING', 'SUCCESS', 'FAILED', 'CANCELLED'], default: 'PENDING' },
     logUrl: { type: String },
     commitHash: { type: String },
+    commitMessage: { type: String },
     taskArn: { type: String },
     runtime: { type: Schema.Types.Mixed },
     failureReason: { type: String },
@@ -76,6 +84,14 @@ const DeploymentSchema = new Schema<IDeployment>({
     queueLeaseUntil: Date,
     dispatchLeaseUntil: Date,
     dispatchAttempts: { type: Number, default: 0 },
+    dispatchFailures: { type: Number, default: 0 },
+    startedAt: Date,
+    finishedAt: Date,
+    // A build task may still be running and must be stopped.
+    stopPending: Boolean,
+    // Set before files are removed, and pruned once they are gone.
+    prunedAt: Date,
+    pruned: Boolean,
     dispatchRequest: { type: Schema.Types.Mixed, select: false },
     cloneAuthHash: { type: String, select: false },
     cloneAuthExpiresAt: { type: Date, select: false },
@@ -83,11 +99,15 @@ const DeploymentSchema = new Schema<IDeployment>({
     githubReport: { type: GitHubReportSchema, select: false },
 }, { timestamps: true })
 
-DeploymentSchema.index({ projectId: 1 })
+DeploymentSchema.index({ projectId: 1, _id: -1 })
+DeploymentSchema.index({ stopPending: 1 }, { sparse: true })
 DeploymentSchema.index({ status: 1, queuePublishedAt: 1 })
 DeploymentSchema.index({ 'githubReport.done': 1, 'githubReport.nextAttemptAt': 1 })
 DeploymentSchema.index({ projectId: 1, commitHash: 1, trigger: 1 }, { unique: true, partialFilterExpression: { trigger: 'push', commitHash: { $type: 'string' } } })
 
-DeploymentSchema.set('toJSON', { transform(_doc, value) { delete value.githubReport; return value } })
+// Scheduling details are internal; the dashboard needs only the outcome.
+const internalFields = ['githubReport', 'taskArn', 'dispatchRequest', 'dispatchAttempts', 'dispatchFailures', 'dispatchLeaseUntil',
+    'queuePublishedAt', 'queueLeaseUntil', 'cloneAuthHash', 'cloneAuthExpiresAt', 'cloneAuthConsumedAt', 'stopPending', 'pruned']
+DeploymentSchema.set('toJSON', { transform(_doc, value: Record<string, any>) { for (const key of internalFields) delete value[key]; return value } })
 
 export const Deployment = mongoose.model<IDeployment>('Deployment', DeploymentSchema)

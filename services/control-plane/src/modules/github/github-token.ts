@@ -1,5 +1,6 @@
 import axios from 'axios'
 import { IUser, User } from '../auth/user.model'
+import { seal, unseal } from '../../config/secrets'
 
 // 403 means the user must sign in again; 502 means the same request can be retried.
 export class GitHubRefreshError extends Error {
@@ -22,9 +23,14 @@ export function tokenFields(data: any, now = Date.now()) {
     }
 }
 
+export function sealedTokenFields(fields: ReturnType<typeof tokenFields>) {
+    return { ...fields, githubToken: seal(fields.githubToken),
+        githubRefreshToken: fields.githubRefreshToken === undefined ? undefined : seal(fields.githubRefreshToken) }
+}
+
 export async function githubAccessToken(user: IUser | null): Promise<string> {
     if (!user?.githubToken) return ''
-    if (!user.githubTokenExpiresAt || user.githubTokenExpiresAt.getTime() > Date.now() + 60000) return user.githubToken
+    if (!user.githubTokenExpiresAt || user.githubTokenExpiresAt.getTime() > Date.now() + 60000) return unseal(user.githubToken)
     const id = user._id.toString()
     const pending = refreshing.get(id)
     if (pending) return pending
@@ -32,21 +38,21 @@ export async function githubAccessToken(user: IUser | null): Promise<string> {
         // Re-read after another request may have rotated the token pair.
         const current = await User.findById(id)
         if (!current?.githubToken) throw new GitHubRefreshError(403)
-        if (!current.githubTokenExpiresAt || current.githubTokenExpiresAt.getTime() > Date.now() + 60000) return current.githubToken
+        if (!current.githubTokenExpiresAt || current.githubTokenExpiresAt.getTime() > Date.now() + 60000) return unseal(current.githubToken)
         if (!current.githubRefreshToken || (current.githubRefreshExpiresAt && current.githubRefreshExpiresAt.getTime() <= Date.now())) throw new GitHubRefreshError(403)
         let data: any
         try {
             const response = await axios.post('https://github.com/login/oauth/access_token', {
                 client_id: current.githubTokenKind === 'app' ? process.env.GITHUB_APP_CLIENT_ID : process.env.GITHUB_CLIENT_ID,
                 client_secret: current.githubTokenKind === 'app' ? process.env.GITHUB_APP_CLIENT_SECRET : process.env.GITHUB_CLIENT_SECRET,
-                grant_type: 'refresh_token', refresh_token: current.githubRefreshToken
+                grant_type: 'refresh_token', refresh_token: unseal(current.githubRefreshToken)
             }, {headers: {Accept: 'application/json'}, timeout: 10000})
             data = response.data
         } catch { throw new GitHubRefreshError(502) }
         // GitHub reports a revoked or expired refresh token with HTTP 200.
         if (data?.error === 'bad_refresh_token') throw new GitHubRefreshError(403)
         const fields = tokenFields(data)
-        const updated = await User.updateOne({_id: current._id, githubRefreshToken: current.githubRefreshToken}, {$set: fields})
+        const updated = await User.updateOne({_id: current._id, githubRefreshToken: current.githubRefreshToken}, {$set: sealedTokenFields(fields)})
         if (updated.modifiedCount !== 1) throw new Error('GitHub session changed; please retry')
         return fields.githubToken
     })()

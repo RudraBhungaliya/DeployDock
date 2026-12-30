@@ -1,11 +1,13 @@
 import { loadEnvironment } from './config/environment'
 loadEnvironment()
+import { encryptionKey } from './config/secrets'
 import { connectDB } from './database/connection'
 import { kafkaClient, BUILD_TOPIC, BUILD_GROUP, ensureBuildTopic, parseBuildMessage } from './modules/builds/build-queue'
 import { dispatchBuild } from './modules/builds/build-dispatcher'
 import { Deployment } from './modules/deployments/deployment.model'
 
 async function main() {
+    encryptionKey()
     await connectDB()
     await Deployment.init()
     const kafka = kafkaClient('deploydock-deployment-worker')
@@ -19,14 +21,22 @@ async function main() {
         void consumer.stop().then(() => consumer.disconnect()).then(() => process.exit(0))
     })
     await consumer.run({ autoCommit: false, eachMessage: async ({ topic, partition, message, heartbeat }) => {
+        const commit = () => consumer.commitOffsets([{ topic, partition, offset: (BigInt(message.offset) + BigInt(1)).toString() }])
         let id: string
         try { id = parseBuildMessage(message.value?.toString() || '').deploymentId }
-        catch { throw new Error(`Invalid build message at ${topic}/${partition}/${message.offset}; refusing to drop it`) }
+        catch {
+            // Only a deployment ID travels through Kafka, and the outbox publishes
+            // unfinished ones again. Skipping loses nothing; retrying an unreadable
+            // message would block every later build.
+            console.error(`Skipped an invalid build message at ${topic}/${partition}/${message.offset}`)
+            await commit()
+            return
+        }
         while (!stopping) {
             await heartbeat()
             const outcome = await dispatchBuild(id, heartbeat)
             if (outcome === 'done') {
-                await consumer.commitOffsets([{ topic, partition, offset: (BigInt(message.offset) + BigInt(1)).toString() }])
+                await commit()
                 return
             }
             // Keep the message uncommitted when capacity is full, an API is

@@ -4,7 +4,8 @@ import { User } from './user.model'
 import { signToken } from './session-token'
 import axios from 'axios'
 import { randomBytes, timingSafeEqual } from 'crypto'
-import { tokenFields } from '../github/github-token'
+import { sealedTokenFields, tokenFields } from '../github/github-token'
+import { unseal } from '../../config/secrets'
 import { appConfigured } from '../github/github-app'
 
 const router = Router()
@@ -50,11 +51,11 @@ router.get(['/github/callback', '/github-app/callback'], async (req, res) => {
         const access_token = fields.githubToken
 
         const { data: userProfile } = await axios.get('https://api.github.com/user', {
-            headers: { Authorization: `Bearer ${access_token}` },
+            headers: { Authorization: `Bearer ${access_token}` }, timeout: 15000
         })
 
         const { data: emails } = await axios.get('https://api.github.com/user/emails', {
-            headers: { Authorization: `Bearer ${access_token}` },
+            headers: { Authorization: `Bearer ${access_token}` }, timeout: 15000
         })
 
         const primaryEmail = emails.find((e: any) => e.primary && e.verified)?.email || emails.find((e: any) => e.verified)?.email
@@ -69,7 +70,7 @@ router.get(['/github/callback', '/github-app/callback'], async (req, res) => {
                 // a matching email address from another authentication method.
                 if (!legacy.githubToken || legacy.githubId) throw new Error('Sign in to your existing account to link GitHub')
                 const previous = await axios.get('https://api.github.com/user', {
-                    headers: { Authorization: `Bearer ${legacy.githubToken}` }, timeout: 15000
+                    headers: { Authorization: `Bearer ${unseal(legacy.githubToken)}` }, timeout: 15000
                 })
                 if (previous.data.id !== userProfile.id) throw new Error('GitHub identity does not match')
                 user = legacy
@@ -83,11 +84,11 @@ router.get(['/github/callback', '/github-app/callback'], async (req, res) => {
                 email: primaryEmail,
                 username: userProfile.login,
                 password: await bcrypt.hash(randomBytes(32).toString('hex'), 10),
-                ...fields,
+                ...sealedTokenFields(fields),
                 ...identity,
             })
         } else {
-            Object.assign(user, fields, identity)
+            Object.assign(user, sealedTokenFields(fields), identity)
             await user.save()
         }
 
@@ -97,11 +98,12 @@ router.get(['/github/callback', '/github-app/callback'], async (req, res) => {
             username: user.username,
         })
 
-        res.redirect(`${FRONTEND_URL}/auth/callback?token=${token}`)
+        // A fragment never reaches the dashboard's server, its logs or a Referer.
+        res.redirect(`${FRONTEND_URL}/auth/callback#token=${token}`)
 
     } catch (error: any) {
         console.error('GitHub authentication failed')
-        res.redirect(`${FRONTEND_URL}/login?error=GitHub auth failed`)
+        res.redirect(`${FRONTEND_URL}/login?error=github`)
     }
 })
 
