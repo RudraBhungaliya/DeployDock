@@ -18,7 +18,7 @@ export interface RuntimeManifest {
     architecture?: string
 }
 
-// Must match FunctionName in services/build-worker/internal/infra/runtime.go.
+// Must match FunctionName in build-server/internal/infra/runtime.go.
 export function webFunctionName(slug: string, deploymentId: string) {
     const hash = createHash('sha256').update(deploymentId).digest('hex').slice(0, 12)
     return `dd-${slug.slice(0, 20).replace(/-+$/, '')}-${hash}-web`

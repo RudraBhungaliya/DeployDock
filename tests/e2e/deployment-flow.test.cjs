@@ -20,8 +20,8 @@ const { spawn } = require('node:child_process')
 const { createRequire } = require('node:module')
 
 const root = path.resolve(__dirname, '../..')
-const apiRequire = createRequire(path.join(root, 'services/control-plane/package.json'))
-const clientRequire = createRequire(path.join(root, 'apps/client/package.json'))
+const apiRequire = createRequire(path.join(root, 'api-server/package.json'))
+const clientRequire = createRequire(path.join(root, 'client/package.json'))
 const required = ['KAFKA_BROKERS', 'MONGO_TEST_URL', 'REDIS_TEST_URL', 'BUILD_WORKER_BINARY']
 const missing = required.filter(name => !process.env[name])
 const source = { url: 'https://github.com/octocat/Spoon-Knife.git', id: 1300192, commit: 'd0dd1f61b33d64e29d8bc1372a94ef6a2fee76a9' }
@@ -105,12 +105,12 @@ test('a deployment goes live, and a failed one leaves it live', { skip: missing.
     AWS_REGION: 'ap-south-1', AWS_BUCKET_NAME: 'e2e-assets', AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test', AWS_ENDPOINT: `http://127.0.0.1:${s3.address().port}`,
     AWS_ECS_ENDPOINT: `http://127.0.0.1:${ecs.address().port}`, AWS_ECS_CLUSTER: 'e2e', AWS_ECS_TASK_DEFINITION: 'e2e', AWS_ECS_SUBNETS: 'subnet-e2e', AWS_ECS_SECURITY_GROUPS: 'sg-e2e',
     REDIS_URL: process.env.REDIS_TEST_URL, BUILD_REDIS_URL: process.env.REDIS_TEST_URL, INTERNAL_API_URL: api, BUILD_CALLBACK_BASE_URL: api, GITHUB_DEPLOYMENTS_ENABLED: 'false', ENCRYPTION_KEY: 'ab'.repeat(32) }
-  const service = name => path.join(root, 'services', name)
-  start('api', process.execPath, ['dist/api.js'], service('control-plane'), { ...shared, PORT: String(apiPort) })
+  const service = name => path.join(root, name)
+  start('api', process.execPath, ['dist/api.js'], service('api-server'), { ...shared, PORT: String(apiPort) })
   await until(() => output.api.includes('API Server running'), 'API did not start')
-  start('worker', process.execPath, ['dist/worker.js'], service('control-plane'), shared)
-  start('log-stream', process.execPath, ['dist/index.js'], service('log-stream'), { ...shared, SOCKET_PORT: String(logsPort) })
-  start('edge-proxy', process.execPath, ['dist/index.js'], service('edge-proxy'), { ...shared, PORT: String(proxyPort) })
+  start('worker', process.execPath, ['dist/worker.js'], service('api-server'), shared)
+  start('log-stream', process.execPath, ['dist/index.js'], service('logs-service'), { ...shared, SOCKET_PORT: String(logsPort) })
+  start('edge-proxy', process.execPath, ['dist/index.js'], service('s3-reverse-proxy'), { ...shared, PORT: String(proxyPort) })
   await until(() => output['edge-proxy'].includes('listening') && output['log-stream'].includes('connected to MongoDB'), 'Services did not start')
 
   const userId = new mongoose.Types.ObjectId(), projectId = new mongoose.Types.ObjectId(), now = new Date()

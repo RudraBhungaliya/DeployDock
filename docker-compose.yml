@@ -61,7 +61,7 @@ services:
     command: [mongod, --wiredTigerCacheSizeGB, "0.35"]
     volumes:
       - mongo-data:/data/db
-      - ./infra/database/init-app-user.js:/docker-entrypoint-initdb.d/deploydock.js:ro
+      - ./scripts/mongo-init.js:/docker-entrypoint-initdb.d/deploydock.js:ro
     healthcheck:
       test: [CMD-SHELL, 'mongosh --quiet --username admin --password "$$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --eval "quit(db.adminCommand({ping:1}).ok ? 0 : 1)"']
       interval: 10s
@@ -88,7 +88,7 @@ services:
   api-server:
     <<: *service
     stop_grace_period: 30s
-    build: ./services/control-plane
+    build: ./api-server
     environment:
       <<: *aws-environment
       PORT: "9000"
@@ -136,7 +136,7 @@ services:
   deployment-worker:
     <<: *service
     stop_grace_period: 60s
-    build: ./services/control-plane
+    build: ./api-server
     command: [node, dist/worker.js]
     environment:
       <<: *aws-environment
@@ -161,7 +161,7 @@ services:
 
   logs-service:
     <<: *service
-    build: ./services/log-stream
+    build: ./logs-service
     environment:
       MONGODB_URI: mongodb://deploydock:${MONGO_APP_PASSWORD}@mongodb:27017/deploydock?authSource=deploydock
       REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379
@@ -179,7 +179,7 @@ services:
 
   reverse-proxy:
     <<: *service
-    build: ./services/edge-proxy
+    build: ./s3-reverse-proxy
     environment:
       <<: *aws-environment
       MONGODB_URI: mongodb://deploydock:${MONGO_APP_PASSWORD}@mongodb:27017/deploydock?authSource=deploydock
@@ -194,13 +194,13 @@ services:
 
   gateway:
     <<: *service
-    build: ./infra/gateway
+    build: ./caddy
     ports: ["80:80", "443:443"]
     environment:
       BASE_DOMAIN: ${BASE_DOMAIN:?Set BASE_DOMAIN in .env}
       CF_API_TOKEN: ${CF_API_TOKEN:?Set CF_API_TOKEN in .env}
     volumes:
-      - ./infra/gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

@@ -342,7 +342,7 @@ Compose supplies internal MongoDB, Redis, and Kafka addresses to its services. T
 From the API directory:
 
 ```bash
-cd services/control-plane
+cd api-server
 npm ci
 npm run github:setup
 ```
@@ -366,12 +366,12 @@ Authenticate an AWS CLI profile, then run the helper from the repository root:
 
 **macOS / Linux:**
 ```bash
-./scripts/publish-build-worker.sh --profile DeployDock --region ap-south-1
+./scripts/push-build-server.sh --profile DeployDock --region ap-south-1
 ```
 
 **Windows (PowerShell):**
 ```powershell
-.\scripts\publish-build-worker.ps1 -Profile DeployDock -Region ap-south-1
+.\scripts\push-build-server.ps1 -Profile DeployDock -Region ap-south-1
 ```
 
 The script builds the Linux ARM64 image and pushes it to ECR. New Fargate tasks pull the updated `latest` image.
@@ -388,7 +388,7 @@ docker compose up -d --build
 docker compose ps
 ```
 
-MongoDB, Redis, and Kafka use persistent Docker volumes. `infra/database/init-app-user.js` creates the application database user on MongoDB's first startup.
+MongoDB, Redis, and Kafka use persistent Docker volumes. `scripts/mongo-init.js` creates the application database user on MongoDB's first startup.
 
 ### Update an Installation
 
@@ -406,15 +406,15 @@ MongoDB, Redis, and Kafka use persistent Docker volumes. `infra/database/init-ap
 
 ### Dashboard
 
-The public website and dashboard are in **`apps/client`**:
+The public website and dashboard are in **`client`**:
 
 ```bash
-cd apps/client
+cd client
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. Values in `apps/client/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `apps/client/.env.local`:
+Open `http://localhost:3000`. Values in `client/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `client/.env.local`:
 
 ```bash
 NEXT_PUBLIC_API_URL=http://localhost:9000
@@ -439,12 +439,12 @@ GITHUB_APP_CALLBACK_URL=http://localhost:9000/auth/github-app/callback
 
 The API logs `Build queue unavailable` until Kafka is reachable; deployments stay queued in MongoDB. Real builds also need the AWS resources, and Fargate must be able to reach the API over public HTTPS.
 
-For client hosting, set the project's Root Directory to **`apps/client`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
+For client hosting, set the project's Root Directory to **`client`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
 
 To explore the UI locally without GitHub or AWS:
 
 ```bash
-cd apps/client
+cd client
 npm run preview
 ```
 
@@ -479,7 +479,7 @@ npm run build
 KAFKA_BROKERS=127.0.0.1:9092 \
 MONGO_TEST_URL=mongodb://127.0.0.1:27017 \
 REDIS_TEST_URL=redis://127.0.0.1:6379 \
-BUILD_WORKER_BINARY="$PWD/services/build-worker/dist/build-worker" \
+BUILD_WORKER_BINARY="$PWD/build-server/dist/build-worker" \
 npm run test:e2e
 ```
 
@@ -495,28 +495,25 @@ GitHub Actions runs all of these for pull requests, builds the container images 
 
 ```text
 DeployDock/
-├── apps/
-│   └── client/                  # Public website, dashboard, deployment wizard
-├── services/
-│   ├── control-plane/           # API and deployment worker (one image, two processes)
-│   │   └── src/
-│   │       ├── api.ts           # API process: HTTP, outbox publisher, reconciler
-│   │       ├── worker.ts        # Deployment worker process: Kafka consumer
-│   │       └── modules/         # auth, github, projects, builds, deployments
-│   ├── build-worker/            # Go build job that runs on Fargate
-│   │   └── internal/
-│   │       ├── bootstrap/       # Wires dependencies for one job
-│   │       ├── pipeline/        # Clone, install, build, publish, report
-│   │       ├── framework/       # Static, Next.js and Node.js packaging
-│   │       ├── infra/           # Git, S3, Lambda, Redis and processes
-│   │       ├── config/          # Build job settings
-│   │       └── domain/          # Shared types and interfaces
-│   ├── log-stream/              # Authenticated live build logs
-│   └── edge-proxy/              # Project hostname to S3 or Web Function
-├── infra/
-│   ├── gateway/                 # Caddy image and Caddyfile
-│   └── database/                # First-start database user
-├── scripts/                     # Publish the build worker image to ECR
+├── client/                      # Public website, dashboard, deployment wizard
+├── api-server/                  # API and deployment worker (one image, two processes)
+│   └── src/
+│       ├── api.ts               # API process: HTTP, outbox publisher, reconciler
+│       ├── worker.ts            # Deployment worker process: Kafka consumer
+│       └── modules/             # auth, github, projects, builds, deployments
+├── build-server/                # Go build job that runs on Fargate
+│   └── internal/
+│       ├── bootstrap/           # Wires dependencies for one job
+│       ├── pipeline/            # Clone, install, build, publish, report
+│       ├── framework/           # Static, Next.js and Node.js packaging
+│       ├── infra/               # Git, S3, Lambda, Redis and processes
+│       ├── config/              # Build job settings
+│       └── domain/              # Shared types and interfaces
+├── logs-service/                # Authenticated live build logs
+├── s3-reverse-proxy/            # Project hostname to S3 or Web Function
+├── caddy/                       # Gateway image
+├── Caddyfile                    # Gateway routes
+├── scripts/                     # Publish the build image, create the database user
 ├── tests/e2e/                   # Whole-platform deployment test
 ├── docs/architecture/           # Diagram and design principles
 ├── docker-compose.yml           # VM services and persistent volumes
@@ -527,8 +524,8 @@ Some runtime names differ from their directories because existing installations 
 
 | Directory | Compose service | Other fixed names |
 |-----------|-----------------|-------------------|
-| `services/control-plane` | `api-server`, `deployment-worker` | |
-| `services/log-stream` | `logs-service` | |
-| `services/edge-proxy` | `reverse-proxy` | |
-| `infra/gateway` | `gateway` | |
-| `services/build-worker` | Runs on Fargate | ECS container `build-server`, ECR repository `deploydock-build-worker` |
+| `api-server` | `api-server`, `deployment-worker` | |
+| `logs-service` | `logs-service` | |
+| `s3-reverse-proxy` | `reverse-proxy` | |
+| `caddy` | `gateway` | |
+| `build-server` | Runs on Fargate | ECS container `build-server`, ECR repository `deploydock-build-worker` |

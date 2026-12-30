@@ -30,7 +30,7 @@ jobs:
       MONGO_TEST_URL: mongodb://127.0.0.1:27017
       REDIS_TEST_URL: redis://127.0.0.1:6379
       KAFKA_BROKERS: 127.0.0.1:9092
-      BUILD_WORKER_BINARY: ${{ github.workspace }}/services/build-worker/dist/build-worker
+      BUILD_WORKER_BINARY: ${{ github.workspace }}/build-server/dist/build-worker
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,8 +40,8 @@ jobs:
           cache-dependency-path: "**/package-lock.json"
       - uses: actions/setup-go@v5
         with:
-          go-version-file: services/build-worker/go.mod
-          cache-dependency-path: services/build-worker/go.sum
+          go-version-file: build-server/go.mod
+          cache-dependency-path: build-server/go.sum
       - run: npm run setup
       - run: npm test
       - run: npm run build
@@ -52,14 +52,14 @@ jobs:
     timeout-minutes: 15
     defaults:
       run:
-        working-directory: apps/client
+        working-directory: client
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: apps/client/package-lock.json
+          cache-dependency-path: client/package-lock.json
       - run: npm ci
       - run: npm run lint
       - run: npm run build
@@ -69,10 +69,10 @@ jobs:
     timeout-minutes: 20
     strategy:
       matrix:
-        service: [control-plane, log-stream, edge-proxy, build-worker]
+        service: [api-server, logs-service, s3-reverse-proxy, build-server]
     steps:
       - uses: actions/checkout@v4
-      - run: docker build services/${{ matrix.service }}
+      - run: docker build ${{ matrix.service }}
 
   dependencies:
     runs-on: ubuntu-latest
@@ -83,6 +83,6 @@ jobs:
         with:
           node-version: 24
       - run: |
-          for package in services/control-plane services/log-stream services/edge-proxy apps/client; do
+          for package in api-server logs-service s3-reverse-proxy client; do
             npm audit --prefix "$package" --omit=dev --audit-level=high
           done

@@ -11,11 +11,11 @@ if (
   throw new Error("The local UI preview cannot be used in a production build.");
 }
 if (!uiPreview) {
-  // Next.js has already read apps/client/.env*. Reloading discards those values, so
+  // Next.js has already read client/.env*. Reloading discards those values, so
   // restore them: the root file only fills in settings that are not set here.
   const own = { ...process.env };
   nextEnv.loadEnvConfig(
-    fileURLToPath(new URL("../../", import.meta.url)),
+    fileURLToPath(new URL("../", import.meta.url)),
     process.env.NODE_ENV !== "production",
     console,
     true,

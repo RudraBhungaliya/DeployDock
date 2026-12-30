@@ -52,6 +52,6 @@ docker buildx build \
   --provenance=false \
   --tag "$REPOSITORY_URI:latest" \
   --push \
-  "$ROOT_DIR/services/build-worker"
+  "$ROOT_DIR/build-server"
 
 echo "Worker image published. New Fargate tasks will pull it automatically."

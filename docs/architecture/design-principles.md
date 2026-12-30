@@ -8,8 +8,8 @@ These are the rules the platform is built on, and the code that enforces each on
 
 The control plane accepts requests and decides what should be live. The data plane serves visitors. The edge proxy needs only MongoDB and the private assets, so published sites keep working while the API, Kafka or the deployment worker is down.
 
-- Control plane: `services/control-plane`
-- Data plane: `services/edge-proxy`, `infra/gateway`
+- Control plane: `api-server`
+- Data plane: `s3-reverse-proxy`, `caddy`
 
 ## Record the work before queueing it
 
@@ -33,7 +33,7 @@ Builds beyond the concurrency limit stay in Kafka until a slot opens. The topic 
 
 Every build gets its own short-lived Fargate task. The task receives no API, VM or Cloudflare credentials. It does hold the Redis address for logs, which is kept out of the environment passed to customer commands. It exchanges a single-use authorization for a read-only repository token before any customer script runs.
 
-- `modules/builds/build-source.routes.ts`, `services/build-worker/internal/infra/source.go`
+- `modules/builds/build-source.routes.ts`, `build-server/internal/infra/source.go`
 
 ## Verify results instead of trusting callbacks
 
@@ -47,7 +47,7 @@ Each build uploads to its own versioned prefix. Going live is one update to the 
 
 Rolling back uses the same pointer, so nothing is rebuilt. It also pauses automatic deployments, because the next push would otherwise undo it. The proxy remembers a pointer for two seconds, so a release reaches visitors almost at once, and it reuses the last known pointer if MongoDB is unreachable.
 
-- `modules/deployments/deployment-result.ts`, `modules/deployments/promotion.ts`, `services/edge-proxy/src/route-cache.ts`
+- `modules/deployments/deployment-result.ts`, `modules/deployments/promotion.ts`, `s3-reverse-proxy/src/route-cache.ts`
 
 ## Record the intent, then clean up
 
@@ -65,13 +65,13 @@ Environment variables, GitHub tokens and saved launch requests are encrypted bef
 
 Redis gives the dashboard low-latency output and a short replay history. S3 keeps the permanent archive. If Redis is unavailable, live logs are affected but the archive is still written.
 
-- `services/build-worker/internal/infra/logs.go`, `services/log-stream`
+- `build-server/internal/infra/logs.go`, `logs-service`
 
 ## Depend on interfaces at the edges
 
 The Go pipeline depends on interfaces in `domain`, and the proxy's routing receives its lookup, storage and forwarding functions as arguments. Tests replace those parts without AWS.
 
-- `services/build-worker/internal/domain`, `services/edge-proxy/src/app.ts`
+- `build-server/internal/domain`, `s3-reverse-proxy/src/app.ts`
 
 ## Known limits
 
