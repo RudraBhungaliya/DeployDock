@@ -1,8 +1,8 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
 const axios=require('axios').default;
-const {User}=require('../dist/src/models/User');
-const {tokenFields,githubAccessToken}=require('../dist/src/lib/github-token');
+const {User}=require('../dist/modules/auth/user.model');
+const {tokenFields,githubAccessToken}=require('../dist/modules/github/github-token');
 
 test('expiring GitHub tokens retain the refresh pair and reject incomplete exchanges',()=>{
   const pair=tokenFields({access_token:'test-access',refresh_token:'test-refresh',expires_in:28800,refresh_token_expires_in:100000},1000);
@@ -25,4 +25,15 @@ test('valid and legacy GitHub tokens do not trigger a refresh',async()=>{
   assert.equal(await githubAccessToken({_id:{toString:()=> 'valid'},githubToken:'test-valid',githubTokenExpiresAt:new Date(Date.now()+3600000)}),'test-valid');
   assert.equal(await githubAccessToken({_id:{toString:()=> 'legacy'},githubToken:'test-legacy'}),'test-legacy');
   assert.equal(await githubAccessToken(null),'');
+});
+test('a revoked refresh token asks for sign-in while a GitHub outage stays retryable',async()=>{
+  const oldFind=User.findById,oldPost=axios.post;
+  const user={_id:{toString:()=> 'expired-user'},githubToken:'test-old',githubRefreshToken:'test-refresh',githubTokenExpiresAt:new Date(0)};
+  User.findById=async()=>user;
+  try {
+    axios.post=async()=>({data:{error:'bad_refresh_token'}});
+    await assert.rejects(githubAccessToken(user),error=>error.status===403);
+    axios.post=async()=>{throw Error('network down')};
+    await assert.rejects(githubAccessToken(user),error=>error.status===502);
+  } finally{User.findById=oldFind;axios.post=oldPost}
 });

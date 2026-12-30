@@ -4,7 +4,7 @@ const express=require('express');
 process.env.GITHUB_CLIENT_ID='unit-client-id';
 process.env.GITHUB_CLIENT_SECRET='unit-client-secret';
 process.env.GITHUB_CALLBACK_URL='https://api.deploydock.dev/auth/github/callback';
-const routes=require('../dist/src/routes/auth').default;
+const routes=require('../dist/modules/auth/auth.routes').default;
 
 test('GitHub authorization binds a short-lived secure state cookie and rejects forged callbacks',async()=>{
  const app=express();app.use('/auth',routes);

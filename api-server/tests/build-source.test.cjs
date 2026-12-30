@@ -2,10 +2,10 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const express = require('express')
 const crypto = require('node:crypto')
-const { Deployment } = require('../dist/src/models/Deployment')
-const { Project } = require('../dist/src/models/Project')
-const github = require('../dist/src/lib/github-app')
-const routes = require('../dist/src/routes/build-source').default
+const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { Project } = require('../dist/modules/projects/project.model')
+const github = require('../dist/modules/github/github-app')
+const routes = require('../dist/modules/builds/build-source.routes').default
 
 test('clone credential is scoped to one deployment and can be redeemed only once', async t => {
   const previous = { update: Deployment.findOneAndUpdate, project: Project.findById, token: github.installationToken }

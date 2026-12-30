@@ -1,9 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { ECSClient, ListTasksCommand, RunTaskCommand } = require('@aws-sdk/client-ecs');
-const { Project } = require('../dist/src/models/Project');
-const { Deployment } = require('../dist/src/models/Deployment');
-const { triggerBuildTask } = require('../dist/src/lib/build-task');
+const { Project } = require('../dist/modules/projects/project.model');
+const { Deployment } = require('../dist/modules/deployments/deployment.model');
+const { triggerBuildTask } = require('../dist/modules/builds/build-task');
 
 async function fixture(send, check, extra = {}) {
     const original = { send: ECSClient.prototype.send, project: Project.updateOne, deployment: Deployment.updateOne };

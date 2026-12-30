@@ -1,0 +1,15 @@
+{
+  "name": "deploydock",
+  "private": true,
+  "description": "Commands for working across the DeployDock services",
+  "scripts": {
+    "setup": "npm --prefix api-server ci && npm --prefix logs-service ci && npm --prefix s3-reverse-proxy ci && npm --prefix client ci",
+    "build": "npm --prefix api-server run build && npm --prefix logs-service run build && npm --prefix s3-reverse-proxy run build && npm --prefix build-server run build",
+    "test": "npm --prefix api-server test && npm --prefix s3-reverse-proxy test && npm --prefix logs-service test && npm --prefix client test && npm --prefix client run typecheck && npm --prefix build-server test",
+    "test:e2e": "node --test tests/e2e/deployment-flow.test.cjs",
+    "dev:api": "npm --prefix api-server run dev",
+    "dev:logs": "npm --prefix logs-service run dev",
+    "dev:dashboard": "npm --prefix client run dev",
+    "preview": "npm --prefix client run preview"
+  }
+}

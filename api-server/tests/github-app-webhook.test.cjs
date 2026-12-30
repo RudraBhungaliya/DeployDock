@@ -2,12 +2,12 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { createHmac } = require('node:crypto')
 const express = require('express')
-const { validWebhookSignature, watchedChange, normalizeWebhook } = require('../dist/src/lib/github-webhook')
-const { GitHubDelivery } = require('../dist/src/models/GitHubConnection')
-const { appUserToken, repositoryFromURL } = require('../dist/src/lib/github-app')
-const { repositoryAccess } = require('../dist/src/lib/github-app')
+const { validWebhookSignature, watchedChange, normalizeWebhook } = require('../dist/modules/github/github-webhook')
+const { GitHubDelivery } = require('../dist/modules/github/github-connection.model')
+const { appUserToken, repositoryFromURL } = require('../dist/modules/github/github-app')
+const { repositoryAccess } = require('../dist/modules/github/github-app')
 const axios = require('axios').default
-const routes = require('../dist/src/routes/github-webhook').default
+const routes = require('../dist/modules/github/github-webhook.routes').default
 
 test('push signatures authenticate the exact bytes and reject missing, malformed or modified payloads', () => {
   const body = Buffer.from('{ "hello": "world" }')

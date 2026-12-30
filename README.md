@@ -14,7 +14,9 @@ Automated Fargate builds · Real-time Socket.IO logs · Private S3 & native Lamb
 
 DeployDock provides a complete, self-hosted PaaS control plane that connects to selected GitHub repositories, builds applications inside ephemeral **AWS ECS Fargate** containers, and serves production workloads via **private Amazon S3** and **AWS Lambda Web Functions** behind **Cloudflare** and **Caddy** wildcard TLS.
 
-![DeployDock System Architecture](./architecture.png)
+![DeployDock system architecture](./docs/architecture/system-architecture.png)
+
+The reasoning behind this design, and where each part lives in the code, is in [Design Principles](./docs/architecture/design-principles.md).
 
 ---
 
@@ -26,6 +28,8 @@ DeployDock provides a complete, self-hosted PaaS control plane that connects to 
 - **Automatic redeploys** when a push matches the project's branch and source folder
 - **Real-time build logs** including dependency installation, compilation, upload, and health checks
 - **Deployment history** with archived logs and the previous healthy deployment kept live after a failed build
+- **Cancel, roll back and delete** from the dashboard; a rollback switches traffic without rebuilding
+- **Editable settings and environment variables**, with values encrypted at rest and never shown again
 - **GitHub deployment reporting** with build status, live URLs, and links to logs
 - **Custom subdomains** for each project (`project-name.deploydock.dev`)
 - **Wildcard SSL/TLS** issued and renewed by Caddy through Cloudflare DNS verification
@@ -122,7 +126,7 @@ Next.js uses one project hostname for both pages and backend routes. Only `/_nex
 
 | Layer | Technology |
 |-------|------------|
-| **Frontend** | Next.js, React, TypeScript, Tailwind CSS, Framer Motion |
+| **Client** | Next.js, React, TypeScript, Tailwind CSS, Framer Motion |
 | **API Server** | Node.js, Express, TypeScript, JWT |
 | **Build Queue** | Apache Kafka, MongoDB deployment outbox |
 | **Deployment Worker** | Node.js, Kafka consumer, AWS ECS SDK |
@@ -176,7 +180,7 @@ An ephemeral container running the Go build service:
 - Archives build logs, persists the result, and calls back to the API
 - Exits after the job finishes
 
-The service is organized into `handler`, `service`, `adapter`, and `repository` packages. Framework-specific build and packaging behavior lives in the adapters.
+The service is organized into `bootstrap`, `pipeline`, `framework`, `infra`, and `domain` packages. Framework-specific build and packaging behavior lives in `framework`.
 
 ### Logs Service
 
@@ -194,6 +198,9 @@ Resolves each subdomain to its active deployment using MongoDB.
 
 - Streams static files from the private S3 bucket
 - Resolves generated `/page.html` and `/page/index.html` files before SPA fallback
+- Returns a site's own `404.html` with status 404 for unknown paths; without that file, unknown paths load `index.html`
+- Supports conditional requests (`304`) and byte ranges for video and downloads
+- Keeps serving recently visited projects from memory for up to an hour if MongoDB is unreachable
 - Forwards Node.js and Next.js requests over HTTPS to the Web Function
 - Signs runtime requests with AWS Signature Version 4 for IAM authentication
 - Preserves request methods, bodies, application authorization, cookies, and streamed responses
@@ -288,6 +295,15 @@ Compose starts the VM services. Supply the following AWS resources through the r
 - A **Web Function execution role** trusted by Lambda, with application log permissions
 - AWS credentials for the VM services, including ECS dispatch, S3 access, Web Function invocation, and the required role-passing permissions
 
+Cancelling builds, deleting projects and retention need these permissions on the VM credentials. Without them builds and hosting still work, but stopped tasks and deleted files are retried in the background and stay in AWS:
+
+| Permission | Used for |
+|------------|----------|
+| `ecs:StopTask` on the cluster's tasks | Stopping a cancelled or stuck build |
+| `ecs:ListTasks` | Finding a task whose launch response was lost |
+| `s3:ListBucket`, `s3:DeleteObject` on the artifact bucket | Removing a deleted project's files and logs |
+| The delete permission for Web Functions | Removing old application servers |
+
 The artifact bucket must permit Lambda to retrieve the runtime packages. Include access to object versions when bucket versioning is enabled.
 
 Fargate must be able to reach the API callback endpoint and the configured Redis address. Bind Redis to the host's private interface and restrict port `6379` to the build task's security group.
@@ -306,6 +322,8 @@ Keep the existing `.env` when updating an installation. The template contains th
 |----------|---------|
 | `MONGO_ROOT_PASSWORD`, `MONGO_APP_PASSWORD`, `REDIS_PASSWORD` | Credentials for the Compose data services |
 | `JWT_SECRET`, `WORKER_API_TOKEN` | Dashboard sessions and internal worker authentication |
+| `ENCRYPTION_KEY` | Optional but recommended. Encrypts stored environment variables and GitHub tokens. Generate it with `openssl rand -hex 32` and back it up separately from the database |
+| `DEPLOYMENT_RETENTION` | Optional. Number of recent successful deployments kept per project besides the live one; empty keeps all |
 | `AWS_REGION`, `AWS_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | AWS region, artifact bucket, and VM credentials |
 | `AWS_SESSION_TOKEN` | Required when using temporary AWS credentials |
 | `LAMBDA_WEB_ROLE_ARN` | Existing Web Function execution role |
@@ -315,6 +333,7 @@ Keep the existing `.env` when updating an installation. The template contains th
 | `GITHUB_APP_*`, `GITHUB_WEBHOOK_SECRET` | GitHub App credentials and callbacks |
 | `FRONTEND_URL` | Dashboard URL used by authentication redirects and deployment log links |
 | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_LOGS_URL` | Public API and Socket.IO endpoints used by the dashboard |
+| `NEXT_PUBLIC_APP_DOMAIN` | Domain shown for deployed projects; defaults to `BASE_DOMAIN` when the root `.env` is available |
 
 Compose supplies internal MongoDB, Redis, and Kafka addresses to its services. The Fargate build task uses its AWS task role; VM access keys and the Cloudflare token are not copied into its task overrides.
 
@@ -371,24 +390,61 @@ docker compose ps
 
 MongoDB, Redis, and Kafka use persistent Docker volumes. `scripts/mongo-init.js` creates the application database user on MongoDB's first startup.
 
-### Frontend
+### Update an Installation
 
-The public website and dashboard are in **`Frontend`**:
+1. Deploy the dashboard first. It accepts sign-in responses from both the older and the current API.
+2. Add `ENCRYPTION_KEY` to `.env`. Existing values are encrypted the next time the API starts. An older API version cannot read them afterwards, so back up MongoDB first.
+3. Add the AWS permissions listed above.
+4. Run `docker compose up -d --build`. The API creates new database indexes on startup.
+
+### Operations
+
+- `GET /health` on the API reports that the process is running; `GET /ready` also checks MongoDB. The logs service and the application proxy have container health checks, shown by `docker compose ps`.
+- The API writes one JSON line per request with a request ID, which is also returned in the `X-Request-Id` header. Query strings are never logged.
+- Back up MongoDB regularly, for example with `mongodump`. It holds every project, setting and live-deployment pointer. S3 holds the built files and archived logs.
+- Deleting a project takes it offline immediately. Its files, logs and Web Functions are removed in the background, and its name becomes available after that.
+
+### Dashboard
+
+The public website and dashboard are in **`client`**:
 
 ```bash
-cd Frontend
+cd client
 npm ci
 npm run dev
 ```
 
-Open `http://localhost:3000`. The frontend reads the shared root environment file. For real local sign-in, the API's `FRONTEND_URL` must point to the local dashboard, and the public API/logs URLs must reach the running services.
+Open `http://localhost:3000`. Values in `client/.env.local` take precedence, and the shared root `.env` fills in the rest. To use local services, create `client/.env.local`:
 
-For frontend hosting, set the project's Root Directory to **`Frontend`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
+```bash
+NEXT_PUBLIC_API_URL=http://localhost:9000
+NEXT_PUBLIC_LOGS_URL=http://localhost:9002
+```
+
+### Run the Services Locally
+
+With MongoDB on port `27017` and Redis on port `6379`, run each service in its own terminal after `npm ci`. They read the root `.env`:
+
+```bash
+npm run dev:api    # http://localhost:9000
+npm run dev:logs   # http://localhost:9002
+```
+
+For real sign-in, set these in the root `.env` and add the same callback URL to the GitHub App's settings:
+
+```bash
+FRONTEND_URL=http://localhost:3000
+GITHUB_APP_CALLBACK_URL=http://localhost:9000/auth/github-app/callback
+```
+
+The API logs `Build queue unavailable` until Kafka is reachable; deployments stay queued in MongoDB. Real builds also need the AWS resources, and Fargate must be able to reach the API over public HTTPS.
+
+For client hosting, set the project's Root Directory to **`client`**, configure its public API/logs environment values, and use `npm run build`. Set the API's `FRONTEND_URL` to that hosted dashboard URL.
 
 To explore the UI locally without GitHub or AWS:
 
 ```bash
-cd Frontend
+cd client
 npm run preview
 ```
 
@@ -401,29 +457,37 @@ Open `http://127.0.0.1:3201`. This uses an in-memory preview API, sample project
 - **Transactional Outbox & Idempotent Dispatch**: Deployment records act as a durable outbox in MongoDB before Kafka publication; Fargate `RunTask` persists its request and `clientToken` to prevent duplicate build containers on retry.
 - **Zero-Secret Build Containers**: Build tasks receive no API, AWS VM, or Cloudflare credentials. Source checkout redeems a single-use, 20-minute HTTPS authorization for a scoped, read-only GitHub installation token.
 - **Zero-Trust Promotion**: Worker callbacks act strictly as wake-up signals. The API reads and validates `result.json` directly from private S3 via IAM before promoting `currentDeployment`, keeping the last healthy site live if a build fails.
+- **Secrets at Rest**: With `ENCRYPTION_KEY` set, project environment variables, GitHub tokens and pending launch requests are stored with AES-256-GCM. The API returns variable names only.
+- **Abuse Limits**: Requests are limited per signed-in user, with a lower limit for starting builds. Builds that run for more than two hours are stopped.
 - **IAM-Authenticated Runtimes**: Lambda Web Functions deploy with `IAM` auth and are invoked over HTTPS signed with AWS Signature Version 4 (`@smithy/signature-v4`), with `/.deploydock/health` verified before traffic cutover.
 
 ---
 
 ## Testing
 
-After installing dependencies in the Node.js services, run from the repository root:
+Install the dependencies once, then run every unit suite, the dashboard typecheck, and the Go tests. Set `MONGO_TEST_URL` and `REDIS_TEST_URL` as below to include the project lifecycle and log service tests, which are skipped otherwise:
 
 ```bash
-npm --prefix api-server test
-npm --prefix s3-reverse-proxy test
-npm --prefix Frontend test
-npm --prefix Frontend run typecheck
+npm run setup
+npm test
 ```
 
-For the Go build service:
+The end-to-end test runs the real API, deployment worker, Go build server, logs service, and reverse proxy against Kafka, MongoDB, and Redis. S3 and ECS are local fixtures, so it needs no AWS account. It clones a small public GitHub repository.
 
 ```bash
-cd build-server
-go test ./...
+npm run build
+KAFKA_BROKERS=127.0.0.1:9092 \
+MONGO_TEST_URL=mongodb://127.0.0.1:27017 \
+REDIS_TEST_URL=redis://127.0.0.1:6379 \
+BUILD_SERVER_BINARY="$PWD/build-server/dist/build-server" \
+npm run test:e2e
 ```
 
 Live deployment checks have covered 15 application cases: Angular, React/Vite, Vue, Svelte, Create React App, Astro, static HTML, Next.js SSR/API, Next.js static export, Express, Hono, Fastify, Koa, NestJS, and plain Node.js. These checks used small applications and included private repository builds, static navigation, browser interactions, backend authentication, and JSON requests.
+
+---
+
+GitHub Actions runs all of these for pull requests, builds the container images and checks dependencies for known vulnerabilities (`.github/workflows/ci.yml`).
 
 ---
 
@@ -431,26 +495,37 @@ Live deployment checks have covered 15 application cases: Angular, React/Vite, V
 
 ```text
 DeployDock/
-├── Frontend/                    # Public website, dashboard, deployment wizard
-├── api-server/                  # API, GitHub integration, Kafka publisher and worker
-├── build-server/                # Go build service and Fargate worker image
-│   ├── cmd/build-server/        # Worker entry point
+├── client/                      # Public website, dashboard, deployment wizard
+├── api-server/                  # API and deployment worker (one image, two processes)
+│   └── src/
+│       ├── api.ts               # API process: HTTP, outbox publisher, reconciler
+│       ├── worker.ts            # Deployment worker process: Kafka consumer
+│       └── modules/             # auth, github, projects, builds, deployments
+├── build-server/                # Go build job that runs on Fargate
 │   └── internal/
-│       ├── adapter/             # Static, Next.js and Node.js packaging
+│       ├── bootstrap/           # Wires dependencies for one job
+│       ├── pipeline/            # Clone, install, build, publish, report
+│       ├── framework/           # Static, Next.js and Node.js packaging
+│       ├── infra/               # Git, S3, Lambda, Redis and processes
 │       ├── config/              # Build job settings
-│       ├── domain/              # Shared build types and interfaces
-│       ├── handler/             # Job setup and execution
-│       ├── repository/          # Git, S3, Web Functions, processes and logs
-│       └── service/             # Build lifecycle
-├── logs-service/                # Authenticated live build log streaming
-├── s3-reverse-proxy/            # Static file and Web Function routing
-├── caddy/                       # Caddy image with Cloudflare DNS support
-├── scripts/
-│   ├── mongo-init.js            # First-start database user setup
-│   ├── push-build-server.ps1    # Build and publish the worker image (Windows)
-│   └── push-build-server.sh     # Build and publish the worker image (macOS/Linux)
-├── .env.example                 # Shared configuration template
+│       └── domain/              # Shared types and interfaces
+├── logs-service/                # Authenticated live build logs
+├── s3-reverse-proxy/            # Project hostname to S3 or Web Function
+├── caddy/                       # Gateway image
+├── Caddyfile                    # Gateway routes
+├── scripts/                     # Publish the build image, create the database user
+├── tests/e2e/                   # Whole-platform deployment test
+├── docs/architecture/           # Diagram and design principles
 ├── docker-compose.yml           # VM services and persistent volumes
-├── Caddyfile                    # Wildcard TLS and hostname routing
-└── architecture.png             # Architecture diagram
+└── .env.example                 # Shared configuration template
 ```
+
+Some runtime names differ from their directories because existing installations depend on them:
+
+| Directory | Compose service | Other fixed names |
+|-----------|-----------------|-------------------|
+| `api-server` | `api-server`, `deployment-worker` | |
+| `logs-service` | `logs-service` | |
+| `s3-reverse-proxy` | `reverse-proxy` | |
+| `caddy` | `gateway` | |
+| `build-server` | Runs on Fargate | ECS container `build-server`, ECR repository `deploydock-build-worker` |

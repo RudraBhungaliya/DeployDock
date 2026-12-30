@@ -13,6 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends git ca-certific
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /home/app
 RUN mkdir /home/app/work && chown -R node:node /home/app
+# The binary path is a contract with existing ECS task definitions.
 COPY --from=compiler /build-server /usr/local/bin/build-server
 USER node
 ENTRYPOINT ["/usr/local/bin/build-server"]
