@@ -104,7 +104,7 @@ test('a deployment goes live, and a failed one leaves it live', { skip: missing.
   const shared = { MONGODB_URI: database, JWT_SECRET: secret, WORKER_API_TOKEN: 'e'.repeat(40), KAFKA_BROKERS: process.env.KAFKA_BROKERS, KAFKA_BUILD_TOPIC: `deploydock.e2e.${process.pid}`,
     AWS_REGION: 'ap-south-1', AWS_BUCKET_NAME: 'e2e-assets', AWS_ACCESS_KEY_ID: 'test', AWS_SECRET_ACCESS_KEY: 'test', AWS_ENDPOINT: `http://127.0.0.1:${s3.address().port}`,
     AWS_ECS_ENDPOINT: `http://127.0.0.1:${ecs.address().port}`, AWS_ECS_CLUSTER: 'e2e', AWS_ECS_TASK_DEFINITION: 'e2e', AWS_ECS_SUBNETS: 'subnet-e2e', AWS_ECS_SECURITY_GROUPS: 'sg-e2e',
-    REDIS_URL: process.env.REDIS_TEST_URL, BUILD_REDIS_URL: process.env.REDIS_TEST_URL, INTERNAL_API_URL: api, BUILD_CALLBACK_BASE_URL: api, GITHUB_DEPLOYMENTS_ENABLED: 'false' }
+    REDIS_URL: process.env.REDIS_TEST_URL, BUILD_REDIS_URL: process.env.REDIS_TEST_URL, INTERNAL_API_URL: api, BUILD_CALLBACK_BASE_URL: api, GITHUB_DEPLOYMENTS_ENABLED: 'false', ENCRYPTION_KEY: 'ab'.repeat(32) }
   const service = name => path.join(root, 'services', name)
   start('api', process.execPath, ['dist/api.js'], service('control-plane'), { ...shared, PORT: String(apiPort) })
   await until(() => output.api.includes('API Server running'), 'API did not start')
@@ -115,7 +115,7 @@ test('a deployment goes live, and a failed one leaves it live', { skip: missing.
 
   const userId = new mongoose.Types.ObjectId(), projectId = new mongoose.Types.ObjectId(), now = new Date()
   const projects = db.collection('projects'), deployments = db.collection('deployments')
-  await projects.insertOne({ _id: projectId, slug, userId, gitUrl: source.url, branch: 'main', sourceDir: '', deploymentTarget: 'static', githubRepositoryId: source.id, autoDeploy: false, createdAt: now, updatedAt: now })
+  await projects.insertOne({ _id: projectId, slug, userId, gitUrl: source.url, branch: 'main', sourceDir: '', deploymentTarget: 'static', githubRepositoryId: source.id, autoDeploy: false, envVars: { E2E_SETTING: 'private-setting' }, createdAt: now, updatedAt: now })
   const queue = async () => {
     const id = new mongoose.Types.ObjectId()
     await deployments.insertOne({ _id: id, projectId, status: 'PENDING', commitHash: source.commit, trigger: 'manual', createdAt: new Date(), updatedAt: new Date() })
@@ -135,6 +135,8 @@ test('a deployment goes live, and a failed one leaves it live', { skip: missing.
   const live = await finished(first)
   assert.equal(live.status, 'SUCCESS', live.failureReason)
   assert.deepEqual(tasks[0].redeemed, [200, 401], 'Clone authorization must work exactly once')
+  assert.deepEqual(JSON.parse(tasks[0].USER_ENV_VARS), { E2E_SETTING: 'private-setting' })
+  assert.ok(!JSON.stringify(await deployments.findOne({ _id: first })).includes('private-setting'), 'A stored deployment exposed a setting')
   assert.ok(!('AWS_SECRET_ACCESS_KEY' in tasks[0]), 'Platform credentials reached the build task')
   await until(() => logs.some(entry => entry.includes('SUCCESS')), 'Build logs did not reach the dashboard client')
   await until(async () => String((await projects.findOne({ _id: projectId })).currentDeployment) === String(first), 'Verified build was not promoted')
