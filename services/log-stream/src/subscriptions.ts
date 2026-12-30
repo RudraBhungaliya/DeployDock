@@ -5,8 +5,6 @@ import { Deployment, Project } from './models'
 // Lets a client follow one project's logs after checking that the user owns it.
 export function handleSubscriptions(socket: Socket) {
     const userId = (socket as any).userId
-    console.log(`Authenticated client connected: ${socket.id} (user: ${userId})`)
-
     let subscriptionVersion = 0
     socket.on('subscribe', async (channel: string) => {
         const version = ++subscriptionVersion
@@ -19,7 +17,7 @@ export function handleSubscriptions(socket: Socket) {
         try {
             // Verify project ownership
             const project = await Project.findOne({ slug: projectSlug })
-            if (!project) {
+            if (!project || project.deletingAt) {
                 socket.emit('error', 'Project not found')
                 return
             }
@@ -53,15 +51,11 @@ export function handleSubscriptions(socket: Socket) {
             }
             if (version !== subscriptionVersion || !socket.connected) return
             socket.emit('subscribed', { channel })
-            console.log(`User ${userId} successfully subscribed to logs for: ${projectSlug}`)
         } catch (err) {
             console.error('Subscription error:', err)
             socket.emit('error', 'Internal server error during subscription')
         }
     })
 
-    socket.on('disconnect', () => {
-        subscriptionVersion++
-        console.log(`Client disconnected: ${socket.id}`)
-    })
+    socket.on('disconnect', () => { subscriptionVersion++ })
 }

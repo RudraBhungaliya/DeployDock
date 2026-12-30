@@ -4,13 +4,14 @@ import { JWT_SECRET } from './config'
 
 // Accepts only sessions signed by the control plane.
 export function authenticate(socket: Socket, next: (error?: Error) => void) {
-    const token = socket.handshake.auth?.token || socket.handshake.query?.token
+    // Not accepted in the query string, which proxies write to their logs.
+    const token = socket.handshake.auth?.token
     if (!token) {
         return next(new Error('Authentication error: Token is required'))
     }
 
     try {
-        const decoded = jwt.verify(token, JWT_SECRET) as any
+        const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as any
         (socket as any).userId = decoded.userId
         next()
     } catch (err) {
