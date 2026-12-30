@@ -28,6 +28,8 @@ The reasoning behind this design, and where each part lives in the code, is in [
 - **Automatic redeploys** when a push matches the project's branch and source folder
 - **Real-time build logs** including dependency installation, compilation, upload, and health checks
 - **Deployment history** with archived logs and the previous healthy deployment kept live after a failed build
+- **Cancel, roll back and delete** from the dashboard; a rollback switches traffic without rebuilding
+- **Editable settings and environment variables**, with values encrypted at rest and never shown again
 - **GitHub deployment reporting** with build status, live URLs, and links to logs
 - **Custom subdomains** for each project (`project-name.deploydock.dev`)
 - **Wildcard SSL/TLS** issued and renewed by Caddy through Cloudflare DNS verification
@@ -196,6 +198,9 @@ Resolves each subdomain to its active deployment using MongoDB.
 
 - Streams static files from the private S3 bucket
 - Resolves generated `/page.html` and `/page/index.html` files before SPA fallback
+- Returns a site's own `404.html` with status 404 for unknown paths; without that file, unknown paths load `index.html`
+- Supports conditional requests (`304`) and byte ranges for video and downloads
+- Keeps serving recently visited projects from memory for up to an hour if MongoDB is unreachable
 - Forwards Node.js and Next.js requests over HTTPS to the Web Function
 - Signs runtime requests with AWS Signature Version 4 for IAM authentication
 - Preserves request methods, bodies, application authorization, cookies, and streamed responses
@@ -290,6 +295,15 @@ Compose starts the VM services. Supply the following AWS resources through the r
 - A **Web Function execution role** trusted by Lambda, with application log permissions
 - AWS credentials for the VM services, including ECS dispatch, S3 access, Web Function invocation, and the required role-passing permissions
 
+Cancelling builds, deleting projects and retention need these permissions on the VM credentials. Without them builds and hosting still work, but stopped tasks and deleted files are retried in the background and stay in AWS:
+
+| Permission | Used for |
+|------------|----------|
+| `ecs:StopTask` on the cluster's tasks | Stopping a cancelled or stuck build |
+| `ecs:ListTasks` | Finding a task whose launch response was lost |
+| `s3:ListBucket`, `s3:DeleteObject` on the artifact bucket | Removing a deleted project's files and logs |
+| The delete permission for Web Functions | Removing old application servers |
+
 The artifact bucket must permit Lambda to retrieve the runtime packages. Include access to object versions when bucket versioning is enabled.
 
 Fargate must be able to reach the API callback endpoint and the configured Redis address. Bind Redis to the host's private interface and restrict port `6379` to the build task's security group.
@@ -308,6 +322,8 @@ Keep the existing `.env` when updating an installation. The template contains th
 |----------|---------|
 | `MONGO_ROOT_PASSWORD`, `MONGO_APP_PASSWORD`, `REDIS_PASSWORD` | Credentials for the Compose data services |
 | `JWT_SECRET`, `WORKER_API_TOKEN` | Dashboard sessions and internal worker authentication |
+| `ENCRYPTION_KEY` | Optional but recommended. Encrypts stored environment variables and GitHub tokens. Generate it with `openssl rand -hex 32` and back it up separately from the database |
+| `DEPLOYMENT_RETENTION` | Optional. Number of recent successful deployments kept per project besides the live one; empty keeps all |
 | `AWS_REGION`, `AWS_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | AWS region, artifact bucket, and VM credentials |
 | `AWS_SESSION_TOKEN` | Required when using temporary AWS credentials |
 | `LAMBDA_WEB_ROLE_ARN` | Existing Web Function execution role |
@@ -374,6 +390,20 @@ docker compose ps
 
 MongoDB, Redis, and Kafka use persistent Docker volumes. `infra/database/init-app-user.js` creates the application database user on MongoDB's first startup.
 
+### Update an Installation
+
+1. Deploy the dashboard first. It accepts sign-in responses from both the older and the current API.
+2. Add `ENCRYPTION_KEY` to `.env`. Existing values are encrypted the next time the API starts. An older API version cannot read them afterwards, so back up MongoDB first.
+3. Add the AWS permissions listed above.
+4. Run `docker compose up -d --build`. The API creates new database indexes on startup.
+
+### Operations
+
+- `GET /health` on the API reports that the process is running; `GET /ready` also checks MongoDB. The logs service and the application proxy have container health checks, shown by `docker compose ps`.
+- The API writes one JSON line per request with a request ID, which is also returned in the `X-Request-Id` header. Query strings are never logged.
+- Back up MongoDB regularly, for example with `mongodump`. It holds every project, setting and live-deployment pointer. S3 holds the built files and archived logs.
+- Deleting a project takes it offline immediately. Its files, logs and Web Functions are removed in the background, and its name becomes available after that.
+
 ### Dashboard
 
 The public website and dashboard are in **`apps/client`**:
@@ -427,13 +457,15 @@ Open `http://127.0.0.1:3201`. This uses an in-memory preview API, sample project
 - **Transactional Outbox & Idempotent Dispatch**: Deployment records act as a durable outbox in MongoDB before Kafka publication; Fargate `RunTask` persists its request and `clientToken` to prevent duplicate build containers on retry.
 - **Zero-Secret Build Containers**: Build tasks receive no API, AWS VM, or Cloudflare credentials. Source checkout redeems a single-use, 20-minute HTTPS authorization for a scoped, read-only GitHub installation token.
 - **Zero-Trust Promotion**: Worker callbacks act strictly as wake-up signals. The API reads and validates `result.json` directly from private S3 via IAM before promoting `currentDeployment`, keeping the last healthy site live if a build fails.
+- **Secrets at Rest**: With `ENCRYPTION_KEY` set, project environment variables, GitHub tokens and pending launch requests are stored with AES-256-GCM. The API returns variable names only.
+- **Abuse Limits**: Requests are limited per signed-in user, with a lower limit for starting builds. Builds that run for more than two hours are stopped.
 - **IAM-Authenticated Runtimes**: Lambda Web Functions deploy with `IAM` auth and are invoked over HTTPS signed with AWS Signature Version 4 (`@smithy/signature-v4`), with `/.deploydock/health` verified before traffic cutover.
 
 ---
 
 ## Testing
 
-Install the dependencies once, then run every unit suite, the dashboard typecheck, and the Go tests:
+Install the dependencies once, then run every unit suite, the dashboard typecheck, and the Go tests. Set `MONGO_TEST_URL` and `REDIS_TEST_URL` as below to include the project lifecycle and log service tests, which are skipped otherwise:
 
 ```bash
 npm run setup
@@ -452,6 +484,10 @@ npm run test:e2e
 ```
 
 Live deployment checks have covered 15 application cases: Angular, React/Vite, Vue, Svelte, Create React App, Astro, static HTML, Next.js SSR/API, Next.js static export, Express, Hono, Fastify, Koa, NestJS, and plain Node.js. These checks used small applications and included private repository builds, static navigation, browser interactions, backend authentication, and JSON requests.
+
+---
+
+GitHub Actions runs all of these for pull requests, builds the container images and checks dependencies for known vulnerabilities (`.github/workflows/ci.yml`).
 
 ---
 

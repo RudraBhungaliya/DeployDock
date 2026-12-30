@@ -45,7 +45,21 @@ Anyone could call the completion endpoint, so it only prompts the API to look. T
 
 Each build uploads to its own versioned prefix. Going live is one update to the project's `currentDeployment`. A failed build never moves the pointer, and an older build that finishes late cannot replace a newer one.
 
-- `modules/deployments/deployment-result.ts`, `services/edge-proxy/src/deployment-resolver.ts`
+Rolling back uses the same pointer, so nothing is rebuilt. It also pauses automatic deployments, because the next push would otherwise undo it. The proxy remembers a pointer for two seconds, so a release reaches visitors almost at once, and it reuses the last known pointer if MongoDB is unreachable.
+
+- `modules/deployments/deployment-result.ts`, `modules/deployments/promotion.ts`, `services/edge-proxy/src/route-cache.ts`
+
+## Record the intent, then clean up
+
+Cancelling a build or deleting a project changes the database first and AWS afterwards. The user sees the effect immediately, and a failed AWS call is retried until it succeeds. A deleted project keeps its name reserved until its files are gone, so a new project can never inherit them.
+
+- `modules/deployments/cancellation.ts`, `modules/deployments/cleanup.ts`
+
+## Protect secrets where they are stored
+
+Environment variables, GitHub tokens and saved launch requests are encrypted before they reach MongoDB, with a key that is not in the database. The API returns variable names, never values.
+
+- `config/secrets.ts`, `database/seal-stored-secrets.ts`
 
 ## Keep live logs separate from durable logs
 
