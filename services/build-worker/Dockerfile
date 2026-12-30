@@ -1,0 +1,19 @@
+FROM golang:1.26.10-bookworm AS compiler
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY cmd/build-worker ./cmd/build-worker
+COPY internal ./internal
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /build-server ./cmd/build-worker
+
+# Node runs users' package managers and Next.js compilation. The worker itself
+# is Go. glibc matches the native Linux dependencies used by AWS Lambda.
+FROM node:24-bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /home/app
+RUN mkdir /home/app/work && chown -R node:node /home/app
+# The binary path is a contract with existing ECS task definitions.
+COPY --from=compiler /build-server /usr/local/bin/build-server
+USER node
+ENTRYPOINT ["/usr/local/bin/build-server"]
