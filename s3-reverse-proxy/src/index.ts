@@ -1,12 +1,12 @@
 import mongoose from 'mongoose'
-import { MONGODB_URI, PORT } from './config'
+import { BASE_DOMAIN, MONGODB_URI, PORT } from './config'
 import { createApp } from './app'
 import { readAsset } from './asset-store'
 import { resolveDeployment } from './deployment-resolver'
 import { cachedResolver } from './route-cache'
 import { forwardWeb } from './web-function'
 
-const app = createApp({ resolve: cachedResolver(resolveDeployment), asset: readAsset, forward: forwardWeb,
+const app = createApp({ baseDomain: BASE_DOMAIN, resolve: cachedResolver(resolveDeployment), asset: readAsset, forward: forwardWeb,
     ready: () => mongoose.connection.readyState === 1 })
 
 // Fail a lookup quickly during a database outage so the cached route is used.

@@ -11,6 +11,7 @@ for (let directory = __dirname; ; directory = dirname(directory)) {
 }
 
 export const MONGODB_URI = process.env.MONGODB_URI || 'mongodb://localhost:27017/deploydock'
+export const BASE_DOMAIN = (process.env.BASE_DOMAIN || 'deploydock.dev').toLowerCase()
 export const PORT = Number(process.env.PORT || 8000)
 export const REGION = process.env.AWS_REGION || 'ap-south-1'
 export const BUCKET = process.env.AWS_BUCKET_NAME || 'deploydock-assets'

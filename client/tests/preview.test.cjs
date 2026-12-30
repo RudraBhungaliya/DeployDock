@@ -105,6 +105,12 @@ test("preview supports cancelling, rolling back, editing settings and deleting",
   assert.equal(project.currentDeployment, before);
   assert.equal(call("PATCH", `/projects/${slug}`, { branch: "next" }).value.project.branch, "next");
   assert.ok(!JSON.stringify(call("PATCH", `/projects/${slug}/env`, { set: { TOKEN: "hidden" } })).includes("hidden"));
+  assert.equal(call("PATCH", `/projects/${slug}`, { previewBranches: true }).value.project.previewBranches, true);
+  assert.equal(call("POST", `/projects/${slug}/domains`, { name: "not a domain" }).status, 400);
+  assert.equal(call("POST", `/projects/${slug}/domains`, { name: "www.example.com" }).status, 201);
+  assert.ok(call("POST", `/projects/${slug}/domains/www.example.com/verify`).value.domain.verifiedAt);
+  assert.equal(call("DELETE", `/projects/${slug}/domains/www.example.com`).status, 200);
+  assert.equal(call("GET", `/projects/${slug}/domains`).value.domains.length, 0);
   assert.equal(call("DELETE", `/projects/${slug}`, { confirm: "no" }).status, 400);
   assert.equal(call("DELETE", `/projects/${slug}`, { confirm: slug }).status, 202);
   assert.equal(call("GET", `/projects/${slug}`).status, 404);

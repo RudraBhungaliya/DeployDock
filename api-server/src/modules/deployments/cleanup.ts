@@ -1,6 +1,7 @@
 import { DeleteWebFunctionCommand, LambdaWebClient } from '@aws-sdk/client-lambda-web'
 import { DeleteObjectsCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { s3Client } from '../../storage/artifact-store'
+import { Domain } from '../domains/domain.model'
 import { Project } from '../projects/project.model'
 import { ACTIVE_STATUSES, cancelDeployment } from './cancellation'
 import { Deployment, IDeployment } from './deployment.model'
@@ -57,6 +58,7 @@ export async function removeDeletedProjects() {
             for await (const deployment of Deployment.find({ projectId: project._id }).cursor()) await removeRuntime(project.slug, deployment)
             for (const root of ['__outputs', '__artifacts', '__deployments', '__logs']) await removePrefix(`${root}/${project.slug}/`)
             await Deployment.deleteMany({ projectId: project._id })
+            await Domain.deleteMany({ projectId: project._id })
             await Project.deleteOne({ _id: project._id })
         } catch (error: any) {
             const attempts = (project.cleanupAttempts || 0) + 1
@@ -71,6 +73,10 @@ export function retentionLimit() {
     return Number.isFinite(value) && value >= 1 ? value : 0
 }
 
+// GitHub should stop offering the address of a preview that no longer exists.
+const reopenReports = (filter: Record<string, unknown>) => Deployment.updateMany({ ...filter, trigger: 'preview', prunedAt: { $exists: true }, githubReport: { $exists: true } } as any,
+    { $set: { 'githubReport.done': false, 'githubReport.nextAttemptAt': new Date() } })
+
 async function pruneDeployment(project: any, id: any) {
     const claimed = await Deployment.findOneAndUpdate({ _id: id }, { $set: { prunedAt: new Date() } }, { returnDocument: 'after' })
     if (!claimed) return
@@ -82,15 +88,27 @@ async function pruneDeployment(project: any, id: any) {
     await removeRuntime(project.slug, claimed)
     for (const root of ['__outputs', '__artifacts']) await removePrefix(`${root}/${project.slug}/${id}/`)
     await Deployment.updateOne({ _id: id }, { $set: { pruned: true } })
+    await reopenReports({ _id: id })
 }
 
-// Removes the files and Web Functions of old successful builds, keeping their
-// history and logs. Off unless DEPLOYMENT_RETENTION is set.
+// Marks the previews of a deleted branch. Their addresses stop working at once
+// and pruneOldDeployments removes the files.
+export async function expirePreviews(project: any, branch: string) {
+    await Deployment.updateMany({ projectId: project._id, trigger: 'preview', branch, status: 'SUCCESS', prunedAt: { $exists: false },
+        _id: { $nin: [project.currentDeployment, project.latestDeployment].filter(Boolean) } }, { $set: { prunedAt: new Date() } })
+    await reopenReports({ projectId: project._id, branch })
+}
+
+// Removes the files and Web Functions of expired previews and, when
+// DEPLOYMENT_RETENTION is set, of old successful builds. History and logs stay.
+// Previews are counted apart so that they cannot push out production builds.
 export async function pruneOldDeployments() {
     const keep = retentionLimit()
-    if (!keep) return
     for await (const project of Project.find({ deletingAt: null }).cursor()) {
-        const old: IDeployment[] = await Deployment.find({ projectId: project._id, status: 'SUCCESS', prunedAt: { $exists: false } }).sort({ _id: -1 }).skip(keep).limit(20).select('_id')
+        const old: IDeployment[] = []
+        for (const trigger of keep ? ['preview', { $ne: 'preview' }] : []) {
+            old.push(...await Deployment.find({ projectId: project._id, trigger, status: 'SUCCESS', prunedAt: { $exists: false } } as any).sort({ _id: -1 }).skip(keep).limit(20).select('_id'))
+        }
         const unfinished: IDeployment[] = await Deployment.find({ projectId: project._id, prunedAt: { $exists: true }, pruned: { $ne: true } }).limit(20).select('_id')
         for (const { _id } of [...unfinished, ...old]) {
             try { await pruneDeployment(project, _id) }

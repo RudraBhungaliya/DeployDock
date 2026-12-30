@@ -201,3 +201,11 @@ test("build durations are readable and hidden while unknown", () => {
   assert.equal(duration("2026-01-01T00:00:00Z", "2026-01-01T00:01:14Z"), "1m 14s");
   assert.equal(duration("2026-01-01T00:00:00Z", undefined), "");
 });
+
+test("a version link exists only while its files are served", () => {
+  const { previewUrl } = load("api.ts");
+  const deployment = { status: "SUCCESS", previewKey: "a".repeat(20) };
+  assert.equal(previewUrl("demo", deployment), `https://d-${"a".repeat(20)}.deploydock.dev`);
+  for (const change of [{ status: "FAILED" }, { previewKey: undefined }, { prunedAt: "2026-01-01T00:00:00Z" }])
+    assert.equal(previewUrl("demo", { ...deployment, ...change }), null);
+});

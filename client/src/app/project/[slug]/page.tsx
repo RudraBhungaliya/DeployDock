@@ -30,6 +30,7 @@ import {
   getDeployment,
   getProject,
   listDeployments,
+  previewUrl,
   projectUrl,
   promoteDeployment,
   redeploy as triggerRedeploy,
@@ -129,6 +130,9 @@ function ProjectBody() {
   const selected = deployments.find((item) => item._id === selectedId) ?? null;
   const live = selected ? ACTIVE.has(selected.status) : false;
   const active = deployments.some((item) => ACTIVE.has(item.status));
+  // Branch previews build beside production and never block it.
+  const releasing = deployments.some((item) => ACTIVE.has(item.status) && item.trigger !== "preview");
+  const selectedUrl = selected ? previewUrl(slug, selected) : null;
   const deploymentId = selected?._id;
 
   // Push builds can arrive while the page is idle. Poll slowly between builds
@@ -207,7 +211,7 @@ function ProjectBody() {
   }, [deploymentId, live, slug, logsRetry]);
 
   const onRedeploy = async () => {
-    if (redeployLock.current || active) return;
+    if (redeployLock.current || releasing) return;
     redeployLock.current = true;
     setRedeploying(true);
     try {
@@ -348,10 +352,10 @@ function ProjectBody() {
             size="md"
             onClick={() => void onRedeploy()}
             loading={redeploying}
-            disabled={active}
+            disabled={releasing}
           >
             <RotateCw className="h-3.5 w-3.5" />
-            {active ? "Build in progress" : "Redeploy"}
+            {releasing ? "Build in progress" : "Redeploy"}
           </Button>
         </div>
       </div>
@@ -477,6 +481,7 @@ function ProjectBody() {
                       <span className="mt-0.5 block truncate font-mono text-[10px] text-faint">
                         {deployment.commitHash ? `${deployment.commitHash.slice(0, 7)} · ` : ""}{relativeTime(deployment.createdAt)}
                         {deployment._id === project.currentDeployment ? <span className="text-mint"> · live</span> : null}
+                        {deployment.trigger === "preview" ? ` · ${deployment.branch}` : null}
                       </span>
                     </span>
                     <StatusBadge
@@ -506,12 +511,17 @@ function ProjectBody() {
                   <span className="font-mono text-[10px] text-faint">
                     {[
                       absoluteTime(selected.createdAt),
-                      selected.trigger === "push" ? "from a push" : "started manually",
+                      selected.trigger === "preview" ? `preview of ${selected.branch}` : selected.trigger === "push" ? "from a push" : "started manually",
                       duration(selected.startedAt, selected.finishedAt),
                     ].filter(Boolean).join(" · ")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
+                  {selectedUrl ? (
+                    <a href={selectedUrl} target="_blank" rel="noreferrer" className={buttonStyles("ghost", "sm")}>
+                      Open this version <ArrowUpRight className="h-3 w-3" />
+                    </a>
+                  ) : null}
                   {live ? (
                     <Button variant="danger" size="sm" onClick={() => setAction({ kind: "cancel", deployment: selected })}>
                       <X className="h-3 w-3" /> Cancel build
@@ -520,8 +530,8 @@ function ProjectBody() {
                     <Button
                       variant="secondary"
                       size="sm"
-                      disabled={active || Boolean(selected.prunedAt)}
-                      title={selected.prunedAt ? "The files for this deployment were removed" : active ? "Wait for the current build or cancel it" : undefined}
+                      disabled={releasing || Boolean(selected.prunedAt)}
+                      title={selected.prunedAt ? "The files for this deployment were removed" : releasing ? "Wait for the current build or cancel it" : undefined}
                       onClick={() => setAction({ kind: "promote", deployment: selected })}
                     >
                       <Undo2 className="h-3 w-3" /> Make live

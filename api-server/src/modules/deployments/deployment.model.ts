@@ -50,7 +50,9 @@ export interface IDeployment extends Document {
     taskArn?: string
     runtime?: Record<string, any>
     failureReason?: string
-    trigger?: 'manual' | 'push'
+    trigger?: 'manual' | 'push' | 'preview'
+    branch?: string
+    previewKey?: string
     queuePublishedAt?: Date
     queueLeaseUntil?: Date
     dispatchLeaseUntil?: Date
@@ -79,7 +81,10 @@ const DeploymentSchema = new Schema<IDeployment>({
     taskArn: { type: String },
     runtime: { type: Schema.Types.Mixed },
     failureReason: { type: String },
-    trigger: { type: String, enum: ['manual', 'push'], default: 'manual' },
+    trigger: { type: String, enum: ['manual', 'push', 'preview'], default: 'manual' },
+    branch: String,
+    // Unguessable part of the address that serves only this deployment.
+    previewKey: String,
     queuePublishedAt: Date,
     queueLeaseUntil: Date,
     dispatchLeaseUntil: Date,
@@ -103,6 +108,10 @@ DeploymentSchema.index({ projectId: 1, _id: -1 })
 DeploymentSchema.index({ stopPending: 1 }, { sparse: true })
 DeploymentSchema.index({ status: 1, queuePublishedAt: 1 })
 DeploymentSchema.index({ 'githubReport.done': 1, 'githubReport.nextAttemptAt': 1 })
+DeploymentSchema.index({ previewKey: 1 }, { unique: true, sparse: true })
+// Only unfinished previews are unique: a commit pushed again after its preview
+// was cancelled or expired has to build again.
+DeploymentSchema.index({ projectId: 1, branch: 1, commitHash: 1 }, { unique: true, partialFilterExpression: { trigger: 'preview', status: { $in: ['PENDING', 'BUILDING'] } } })
 DeploymentSchema.index({ projectId: 1, commitHash: 1, trigger: 1 }, { unique: true, partialFilterExpression: { trigger: 'push', commitHash: { $type: 'string' } } })
 
 // Scheduling details are internal; the dashboard needs only the outcome.

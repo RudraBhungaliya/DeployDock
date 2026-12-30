@@ -5,6 +5,8 @@ import { Deployment } from '../deployments/deployment.model'
 import { installationToken, githubGet, githubHeaders, appConfigured, appJWT, repositoryFromURL } from './github-app'
 import { watchedChange } from './github-webhook'
 import { enqueueDeployment } from '../builds/build-queue'
+import { cancelPreviewBuilds } from '../deployments/cancellation'
+import { expirePreviews } from '../deployments/cleanup'
 
 export async function processDelivery(receipt: any) {
     const event = receipt.payload
@@ -24,15 +26,18 @@ export async function processDelivery(receipt: any) {
     if (!event.ref.startsWith('refs/heads/')) return
     const state = await GitHubInstallation.findOne({ installationId: event.installationId })
     if (state?.deleted || state?.suspended) return
-    const projects = await Project.find({ githubRepositoryId: event.repositoryId, githubInstallationId: event.installationId,
-        branch: event.ref.slice('refs/heads/'.length), autoDeploy: true, deletingAt: null })
+    const branch = event.ref.slice('refs/heads/'.length)
+    const projects = await Project.find({ githubRepositoryId: event.repositoryId, githubInstallationId: event.installationId, deletingAt: null,
+        $or: [{ branch, autoDeploy: true }, { branch: { $ne: branch }, previewBranches: true }] })
     for (const project of projects) {
         await GitHubDelivery.updateOne({ _id: receipt._id }, { $set: { leaseUntil: new Date(Date.now() + 300000) } })
+        const preview = (project.branch || 'main') !== branch
+        if (event.deleted && preview) { await cancelPreviewBuilds(project, branch); await expirePreviews(project, branch); continue }
         if (event.deleted) { project.autoDeploy = false; await project.save(); continue }
         const token = await installationToken(event.installationId, event.repositoryId)
         const source = repositoryFromURL(project.gitUrl)
         const prefix = `/repos/${encodeURIComponent(source.owner)}/${encodeURIComponent(source.repo)}`
-        const head = await githubGet(`${prefix}/commits/${encodeURIComponent(project.branch || 'main')}`, token)
+        const head = await githubGet(`${prefix}/commits/${encodeURIComponent(branch)}`, token)
         if (head.sha !== event.after) continue // An older delivery must not roll the project back.
         const current = project.currentDeployment ? await Deployment.findById(project.currentDeployment) : null
         let relevant = true
@@ -48,7 +53,9 @@ export async function processDelivery(receipt: any) {
             } catch { relevant = true }
         }
         if (current?.commitHash === event.after) continue
-        if (relevant) await enqueueDeployment(project, event.after, 'push', head.commit?.message)
+        if (!relevant) continue
+        const deployment = await enqueueDeployment(project, event.after, preview ? 'preview' : 'push', head.commit?.message, branch)
+        if (preview) await cancelPreviewBuilds(project, branch, deployment._id)
     }
 }
 

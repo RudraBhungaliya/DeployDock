@@ -219,9 +219,11 @@ Cloudflare handles DNS, edge HTTPS, and cacheable static responses. Caddy handle
 |----------|-------------|
 | `api.<base-domain>` | API Server |
 | `logs.<base-domain>` | Logs Service |
-| `<project>.<base-domain>` | Application Reverse Proxy |
+| `<project>.<base-domain>` | Application Reverse Proxy: the live deployment |
+| `d-<key>.<base-domain>` | Application Reverse Proxy: one specific deployment |
+| Verified custom domains | Application Reverse Proxy |
 
-Caddy obtains and renews wildcard certificates through the **Cloudflare DNS-01 challenge**. The Cloudflare token is supplied only to Caddy.
+Caddy obtains and renews wildcard certificates through the **Cloudflare DNS-01 challenge**. The Cloudflare token is supplied only to Caddy. Certificates for custom domains are requested on the first visit, and only after the API confirms that a project has verified the name.
 
 ---
 
@@ -330,6 +332,7 @@ Keep the existing `.env` when updating an installation. The template contains th
 | `AWS_ECS_CLUSTER`, `AWS_ECS_TASK_DEFINITION`, `AWS_ECS_SUBNETS`, `AWS_ECS_SECURITY_GROUPS` | Fargate build placement |
 | `BUILD_REDIS_BIND_IP`, `BUILD_REDIS_URL` | Private Redis interface and Fargate-reachable connection URL |
 | `BASE_DOMAIN`, `CF_API_TOKEN` | Project domain and scoped Cloudflare DNS token |
+| `CUSTOM_DOMAIN_TARGET` | Optional. Hostname that users' own domains point at; empty turns custom domains off |
 | `GITHUB_APP_*`, `GITHUB_WEBHOOK_SECRET` | GitHub App credentials and callbacks |
 | `FRONTEND_URL` | Dashboard URL used by authentication redirects and deployment log links |
 | `NEXT_PUBLIC_API_URL`, `NEXT_PUBLIC_LOGS_URL` | Public API and Socket.IO endpoints used by the dashboard |
@@ -390,6 +393,19 @@ docker compose ps
 
 MongoDB, Redis, and Kafka use persistent Docker volumes. `scripts/mongo-init.js` creates the application database user on MongoDB's first startup.
 
+### Custom Domains
+
+1. Create a **DNS-only** record, for example `sites.<base-domain>`, that points at the VM. A record proxied by Cloudflare does not work here, because Cloudflare rejects CNAMEs from other accounts.
+2. Set `CUSTOM_DOMAIN_TARGET` to that hostname and restart the stack.
+
+Users add a domain in the project's settings, create the TXT and CNAME records shown there, and select **Verify**. The TXT record proves ownership. If a domain changes hands, the new owner's verification moves it to their project.
+
+### Branch Previews
+
+Every new successful deployment has its own unguessable address, `d-<key>.<base-domain>`, which search engines are asked not to index. With **Branch previews** turned on in a project's settings, pushes to other branches are built at such an address without changing the live site. A new push replaces an unfinished preview of the same branch, and deleting the branch removes its previews.
+
+Previews use the project's environment variables and share the build slots with production. Set `DEPLOYMENT_RETENTION` to limit how many are kept per project.
+
 ### Update an Installation
 
 1. Deploy the dashboard first. It accepts sign-in responses from both the older and the current API.
@@ -401,8 +417,24 @@ MongoDB, Redis, and Kafka use persistent Docker volumes. `scripts/mongo-init.js`
 
 - `GET /health` on the API reports that the process is running; `GET /ready` also checks MongoDB. The logs service and the application proxy have container health checks, shown by `docker compose ps`.
 - The API writes one JSON line per request with a request ID, which is also returned in the `X-Request-Id` header. Query strings are never logged.
-- Back up MongoDB regularly, for example with `mongodump`. It holds every project, setting and live-deployment pointer. S3 holds the built files and archived logs.
+- Back up MongoDB regularly, as described below. It holds every project, setting and live-deployment pointer. S3 holds the built files and archived logs.
 - Deleting a project takes it offline immediately. Its files, logs and Web Functions are removed in the background, and its name becomes available after that.
+
+### Back Up and Restore
+
+`scripts/backup-mongodb.sh` saves a compressed copy to `backups/` and keeps the newest 14. Run it daily with cron and copy the files off the VM:
+
+```bash
+0 3 * * * /path/to/DeployDock/scripts/backup-mongodb.sh /var/backups/deploydock 14
+```
+
+Backups contain account data. Store `ENCRYPTION_KEY` separately, because encrypted values cannot be read without it. Restoring replaces the current database:
+
+```bash
+docker compose stop api-server deployment-worker
+docker compose exec -T mongodb sh -c 'mongorestore --username admin --password "$MONGO_INITDB_ROOT_PASSWORD" --authenticationDatabase admin --archive --gzip --drop' < backups/<file>
+docker compose start api-server deployment-worker
+```
 
 ### Dashboard
 

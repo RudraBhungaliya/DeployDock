@@ -17,6 +17,7 @@ export interface IProject extends Document {
     githubRepositoryId?: number
     githubInstallationId?: number
     autoDeploy?: boolean
+    previewBranches?: boolean
     watchPaths?: string[]
     deploymentTarget?: 'auto' | 'static' | 'nextjs-web' | 'nodejs-web'
     deletingAt?: Date
@@ -42,6 +43,8 @@ const ProjectSchema = new Schema<IProject>({
     githubRepositoryId: Number,
     githubInstallationId: Number,
     autoDeploy: { type: Boolean, default: true },
+    // Builds pushes to other branches without changing the live site.
+    previewBranches: { type: Boolean, default: false },
     watchPaths: { type: [String], default: [] },
     deploymentTarget: { type: String, enum: ['auto', 'static', 'nextjs-web', 'nodejs-web'], default: 'auto' },
     // Deletion hides the project at once; its files are removed in the background.

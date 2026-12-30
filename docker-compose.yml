@@ -117,6 +117,7 @@ services:
       DEPLOYMENT_RETENTION: ${DEPLOYMENT_RETENTION:-}
       GITHUB_DEPLOYMENTS_ENABLED: ${GITHUB_DEPLOYMENTS_ENABLED:-true}
       BASE_DOMAIN: ${BASE_DOMAIN:?Set BASE_DOMAIN in .env}
+      CUSTOM_DOMAIN_TARGET: ${CUSTOM_DOMAIN_TARGET:-}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
       WORKER_API_TOKEN: ${WORKER_API_TOKEN:?Set WORKER_API_TOKEN in .env}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
@@ -182,6 +183,7 @@ services:
     build: ./s3-reverse-proxy
     environment:
       <<: *aws-environment
+      BASE_DOMAIN: ${BASE_DOMAIN:?Set BASE_DOMAIN in .env}
       MONGODB_URI: mongodb://deploydock:${MONGO_APP_PASSWORD}@mongodb:27017/deploydock?authSource=deploydock
     depends_on:
       mongodb: {condition: service_healthy}

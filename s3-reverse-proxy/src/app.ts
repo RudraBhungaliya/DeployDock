@@ -9,13 +9,17 @@ export interface WebRuntime {
     staticPrefixes?: string[]
 }
 export interface Routing { slug: string; deploymentId: string; runtime?: WebRuntime }
+// What a hostname asks for: a project's live site, one deployment, or whatever
+// project holds a verified custom domain.
+export type Address = { project: string } | { preview: string } | { domain: string }
 export interface AssetConditions { ifNoneMatch?: string; range?: string }
 export interface Asset {
     body: Readable; contentType?: string; cacheControl?: string; etag?: string
     contentLength?: number; contentRange?: string; lastModified?: Date
 }
 export interface ProxyDependencies {
-    resolve(slug: string): Promise<Routing | null>
+    baseDomain: string
+    resolve(address: Address): Promise<Routing | null>
     asset(key: string, conditions?: AssetConditions): Promise<Asset>
     forward(runtime: WebRuntime, req: Request, res: Response): Promise<void>
     ready?(): boolean
@@ -26,6 +30,16 @@ export function validWebEndpoint(raw: string, region: string) {
         return url.protocol === 'https:' && !url.username && !url.password && !url.port && url.pathname === '/' && !url.search && !url.hash &&
             new RegExp(`^[a-z0-9-]+\\.[a-z0-9-]+\\.lambda-web\\.${region.replace(/[^a-z0-9-]/g, '')}\\.on\\.aws$`).test(url.hostname)
     } catch { return false }
+}
+export function parseAddress(hostname: string, baseDomain: string): Address | null {
+    const host = hostname.toLowerCase().replace(/\.$/, '')
+    if (host.length > 253 || !/^[a-z0-9.-]+$/.test(host)) return null
+    const base = [baseDomain, 'localhost'].find(name => host === name || host.endsWith(`.${name}`))
+    if (!base) return host.includes('.') && /[a-z]/.test(host.slice(host.lastIndexOf('.'))) ? { domain: host } : null
+    const label = host.slice(0, -base.length - 1)
+    const preview = label.match(/^d-([a-f0-9]{20})$/)
+    if (preview) return { preview: preview[1] }
+    return /^[a-z0-9][a-z0-9-]{0,62}$/.test(label) ? { project: label } : null
 }
 const missing = (error: any) => ['NoSuchKey', 'NotFound'].includes(error.name)
 
@@ -47,10 +61,13 @@ export function createApp(deps: ProxyDependencies) {
     })
     app.use(async (req, res) => {
         try {
-            const slug = req.hostname.split('.')[0]
-            if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) return refuse(req, res, 404, 'Project not found', 'There is no project at this address.')
-            const route = await deps.resolve(slug)
+            const address = parseAddress(req.hostname || '', deps.baseDomain)
+            if (!address) return refuse(req, res, 404, 'Project not found', 'There is no project at this address.')
+            const route = await deps.resolve(address)
             if (!route) return refuse(req, res, 404, 'Nothing is live here yet', 'No active deployment found for this project.')
+            const slug = route.slug
+            // Previews are copies of the site and should not appear in search results.
+            if ('preview' in address) res.setHeader('X-Robots-Tag', 'noindex')
             let path: string
             try { path = decodeURIComponent(req.originalUrl.split('?')[0]) }
             catch { return res.status(400).send('Invalid asset path') }

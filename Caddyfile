@@ -1,5 +1,10 @@
 {
     admin off
+    # Certificates for custom domains are requested only after the API confirms
+    # that a project has verified the name.
+    on_demand_tls {
+        ask http://api-server:9000/internal/domains
+    }
 }
 
 *.{$BASE_DOMAIN} {
@@ -24,4 +29,15 @@
     handle {
         reverse_proxy reverse-proxy:8000
     }
+}
+
+# Custom domains. The wildcard site above is more specific and takes precedence.
+https:// {
+    tls {
+        on_demand
+    }
+    @whole not header Range *
+    encode @whole gzip
+
+    reverse_proxy reverse-proxy:8000
 }

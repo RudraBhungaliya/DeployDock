@@ -2,13 +2,14 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const http = require('node:http')
 const { Readable } = require('node:stream')
-const { createApp } = require('../dist/app')
+const { createApp, parseAddress } = require('../dist/app')
 const { viewerHeaders } = require('../dist/web-function')
 
 const runtime = { target: 'nextjs-web', region: 'ap-south-1', functionName: 'dd-demo-deployment-web', endpointUrl: 'https://abcd.b7t.lambda-web.ap-south-1.on.aws', staticPrefixes: ['/_next/static/'] }
 function setup(t, overrides = {}) {
   const calls = { assets: [], forwards: [] }
   const deps = {
+    baseDomain: 'deploydock.dev',
     resolve: async () => ({ slug: 'demo', deploymentId: 'deployment', runtime }),
     asset: async key => { calls.assets.push(key); return { body: Readable.from('static-ok'), contentType: 'text/plain', cacheControl: 'public, max-age=31536000, immutable' } },
     forward: async (runtime, req, res) => {
@@ -132,13 +133,28 @@ test('the health check is answered only for the container itself', async t => {
 })
 test('live routes are cached briefly, shared between requests and kept through a database outage', async () => {
   const { cachedResolver } = require('../dist/route-cache')
+  const demo = { project: 'demo' }
   let time = 0, calls = 0, result = { slug: 'demo', deploymentId: 'one' }
   const resolve = cachedResolver(async () => { calls++; if (result instanceof Error) throw result; return result }, { freshMs: 100, staleMs: 1000, now: () => time })
-  await Promise.all([resolve('demo'), resolve('demo')]); await resolve('demo'); assert.equal(calls, 1)
-  time = 150; result = { slug: 'demo', deploymentId: 'two' }; assert.equal((await resolve('demo')).deploymentId, 'two')
-  time = 300; result = new Error('database down'); assert.equal((await resolve('demo')).deploymentId, 'two')
-  await assert.rejects(resolve('unknown'), /database down/)
-  time = 5000; await assert.rejects(resolve('demo'), /database down/)
-  result = null; assert.equal(await resolve('demo'), null)
-  result = { slug: 'demo', deploymentId: 'three' }; assert.equal((await resolve('demo')).deploymentId, 'three', 'A missing route must not be cached')
+  await Promise.all([resolve(demo), resolve(demo)]); await resolve(demo); assert.equal(calls, 1)
+  time = 150; result = { slug: 'demo', deploymentId: 'two' }; assert.equal((await resolve(demo)).deploymentId, 'two')
+  time = 300; result = new Error('database down'); assert.equal((await resolve(demo)).deploymentId, 'two')
+  await assert.rejects(resolve({ project: 'unknown' }), /database down/)
+  time = 5000; await assert.rejects(resolve(demo), /database down/)
+  result = null; assert.equal(await resolve(demo), null)
+  result = { slug: 'demo', deploymentId: 'three' }; assert.equal((await resolve(demo)).deploymentId, 'three', 'A missing route must not be cached')
+})
+test('hostnames select a project, one deployment or a custom domain, and nothing else', async t => {
+  const parse = host => parseAddress(host, 'deploydock.dev')
+  assert.deepEqual(parse('Demo.deploydock.dev.'), { project: 'demo' }); assert.deepEqual(parse('demo.localhost'), { project: 'demo' })
+  assert.deepEqual(parse(`d-${'a'.repeat(20)}.deploydock.dev`), { preview: 'a'.repeat(20) })
+  // Another site's hostname must never be read as a project name.
+  assert.deepEqual(parse('demo.shop.com'), { domain: 'demo.shop.com' }); assert.deepEqual(parse('demo.notdeploydock.dev'), { domain: 'demo.notdeploydock.dev' })
+  for (const host of ['', 'deploydock.dev', 'a.demo.deploydock.dev', 'demo', '10.0.0.1', '_x.shop.com']) assert.equal(parse(host), null, host)
+  const { request, calls } = setup(t, { ...staticSite({ '/index.html': 'home' }), })
+  const preview = await request('/', { headers: { host: `d-${'a'.repeat(20)}.deploydock.dev` } })
+  assert.equal(preview.body.toString(), 'home'); assert.equal(preview.headers['x-robots-tag'], 'noindex')
+  assert.equal((await request('/', { headers: { host: 'www.shop.com' } })).headers['x-robots-tag'], undefined)
+  assert.equal((await request('/', { headers: { host: '10.0.0.1' } })).status, 404)
+  assert.equal(calls.forwards.length, 0)
 })

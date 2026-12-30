@@ -53,7 +53,7 @@ function createPreviewStore({
     };
     projects.push(project);
     deployments.set(slug, [
-      { _id: id, projectId: project._id, status: "SUCCESS", createdAt, trigger: "push", commitHash: "4f1c2ab9d0", commitMessage: "Refine the landing page layout", startedAt: createdAt, finishedAt: new Date(Date.parse(createdAt) + 74000).toISOString() },
+      { _id: id, projectId: project._id, status: "SUCCESS", createdAt, trigger: "push", branch: "main", previewKey: id.replaceAll("-", "").slice(0, 20), commitHash: "4f1c2ab9d0", commitMessage: "Refine the landing page layout", startedAt: createdAt, finishedAt: new Date(Date.parse(createdAt) + 74000).toISOString() },
     ]);
     append(slug, id, "Installing dependencies (preview)", "install");
     append(slug, id, "Added 184 packages", "install");
@@ -103,6 +103,7 @@ function createPreviewStore({
       status: "PENDING",
       createdAt: new Date().toISOString(),
       trigger: "manual",
+      branch: project.branch || "main",
       commitHash: "9be07d13c5",
       commitMessage: "Preview build of the latest commit",
     };
@@ -150,6 +151,7 @@ function createPreviewStore({
           "error",
         );
       } else {
+        deployment.previewKey = deployment._id.replaceAll("-", "").slice(0, 20);
         project.currentDeployment = deployment._id;
         append(
           project.slug,
@@ -298,7 +300,7 @@ function createPreviewStore({
       return json({ error: "Preview project not found." }, 404);
     if (parts.length === 2 && method === "GET") return json({ project });
     if (parts.length === 2 && method === "PATCH") {
-      for (const key of ["branch", "sourceDir", "deploymentTarget", "installCommand", "buildCommand", "startCommand", "outputDir", "watchPaths"])
+      for (const key of ["branch", "sourceDir", "deploymentTarget", "installCommand", "buildCommand", "startCommand", "outputDir", "watchPaths", "previewBranches"])
         if (body[key] !== undefined) project[key] = body[key];
       return json({ project });
     }
@@ -316,6 +318,31 @@ function createPreviewStore({
       Object.keys(body.set || {}).forEach((key) => keys.add(key));
       project.envKeys = [...keys].sort();
       return json({ envKeys: project.envKeys });
+    }
+    if (parts[2] === "domains") {
+      const domains = (project.domains ||= []);
+      const domain = domains.find((item) => item.name === decodeURIComponent(parts[3] || ""));
+      if (parts.length === 3 && method === "GET")
+        return json({ target: "sites.preview.local", domains });
+      if (parts.length === 3 && method === "POST") {
+        const name = String(body.name || "").trim().toLowerCase();
+        if (!/^(?:[a-z0-9-]+\.)+[a-z]{2,}$/.test(name))
+          return json({ error: "Enter a domain such as www.example.com." }, 400);
+        if (domains.some((item) => item.name === name))
+          return json({ error: "This domain is already added." }, 409);
+        const added = { name, verifiedAt: null, record: { name: `_deploydock.${name}`, value: "deploydock-verify=preview-example" } };
+        domains.push(added);
+        return json({ domain: added }, 201);
+      }
+      if (!domain) return json({ error: "Domain not found" }, 404);
+      if (parts[4] === "verify" && method === "POST") {
+        domain.verifiedAt = new Date().toISOString();
+        return json({ domain });
+      }
+      if (parts.length === 4 && method === "DELETE") {
+        domains.splice(domains.indexOf(domain), 1);
+        return json({ success: true });
+      }
     }
     if (parts[2] === "deployments" && parts.length === 3)
       return json({ deployments: deployments.get(project.slug) || [], nextCursor: null });

@@ -2,17 +2,22 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2, Undo2 } from "lucide-react";
+import { Check, Copy, Plus, Trash2, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Field, Input } from "@/components/ui/field";
 import {
+  addDomain,
   APP_DOMAIN,
   deleteProject,
   listBranches,
+  listDomains,
+  removeDomain,
   repoPath,
   updateEnvironment,
   updateProject,
+  verifyDomain,
+  type CustomDomain,
   type Project,
 } from "@/lib/api";
 import { cn } from "@/lib/cn";
@@ -231,6 +236,143 @@ function EnvironmentSettings({ project, onSaved }: { project: Project; onSaved: 
   );
 }
 
+function PreviewSettings({ project, onSaved }: { project: Project; onSaved: (project: Project) => void }) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState("");
+  const toggle = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      onSaved(await updateProject(project.slug, { previewBranches: !project.previewBranches }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not save settings");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Section title="Branch previews" description={`Builds every push to branches other than ${project.branch || "main"} at its own address, with the same environment variables. The live site does not change. Deleting a branch removes its previews.`}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-[12.5px] text-dim">{project.previewBranches ? "Previews are on." : "Previews are off."}</p>
+        <Button variant="secondary" size="sm" loading={busy} onClick={() => void toggle()}>{project.previewBranches ? "Turn off previews" : "Turn on previews"}</Button>
+      </div>
+      {!project.githubInstallationId ? <p className="mt-2 text-[12px] text-faint">Connect the repository first. Previews start from GitHub pushes.</p> : null}
+      {error ? <p role="alert" className="mt-2 text-[12.5px] text-danger">{error}</p> : null}
+    </Section>
+  );
+}
+
+function DnsRecord({ type, name, value }: { type: string; name: string; value: string }) {
+  const [copied, setCopied] = React.useState(false);
+  const copy = () => navigator.clipboard.writeText(value).then(() => {
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1600);
+  }).catch(() => {});
+  return (
+    <div className="grid grid-cols-[48px_minmax(0,1fr)_32px] items-center gap-2 font-mono text-[11.5px]">
+      <span className="text-faint">{type}</span>
+      <span className="min-w-0">
+        <span className="block break-all text-dim">{name}</span>
+        <span className="block break-all text-fg">{value}</span>
+      </span>
+      <button type="button" onClick={() => void copy()} aria-label={`Copy ${type} value for ${name}`} className="grid h-8 w-8 place-items-center rounded text-faint hover:text-fg">
+        {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+      </button>
+    </div>
+  );
+}
+
+function DomainSettings({ slug }: { slug: string }) {
+  const [state, setState] = React.useState<{ target: string | null; domains: CustomDomain[] } | null>(null);
+  const [name, setName] = React.useState("");
+  const [busy, setBusy] = React.useState("");
+  const [error, setError] = React.useState("");
+
+  const load = React.useCallback(async (signal?: AbortSignal) => {
+    try {
+      setState(await listDomains(slug, signal));
+      setError("");
+    } catch (cause) {
+      if (!signal?.aborted) setError(cause instanceof Error ? cause.message : "Could not load domains");
+    }
+  }, [slug]);
+  React.useEffect(() => {
+    const controller = new AbortController();
+    void load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const run = async (key: string, action: () => Promise<(domains: CustomDomain[]) => CustomDomain[]>) => {
+    if (busy) return;
+    setBusy(key);
+    setError("");
+    try {
+      const change = await action();
+      setState((current) => (current ? { ...current, domains: change(current.domains) } : current));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not update domains");
+    } finally {
+      setBusy("");
+    }
+  };
+  const add = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!name.trim()) return;
+    void run("add", async () => {
+      const domain = await addDomain(slug, name.trim());
+      setName("");
+      return (domains) => [...domains, domain];
+    });
+  };
+  const target = state?.target;
+
+  return (
+    <Section title="Custom domains" description="Serve the live site from a domain you own. Certificates are issued automatically on the first visit.">
+      {state?.domains.length ? (
+        <ul className="mb-4 space-y-2">
+          {state.domains.map((domain) => (
+            <li key={domain.name} className="rounded-lg border border-white/[0.07] p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="min-w-0 flex-1 break-all font-mono text-[12.5px]">{domain.name}</span>
+                <span className={cn("text-[11.5px]", domain.verifiedAt ? "text-mint" : "text-warn")}>{domain.verifiedAt ? "Verified" : "Waiting for DNS"}</span>
+                {!domain.verifiedAt ? (
+                  <Button variant="secondary" size="sm" loading={busy === `verify:${domain.name}`} disabled={Boolean(busy)} onClick={() => void run(`verify:${domain.name}`, async () => {
+                    const next = await verifyDomain(slug, domain.name);
+                    return (domains) => domains.map((item) => (item.name === next.name ? next : item));
+                  })}>Verify</Button>
+                ) : null}
+                <Button variant="ghost" size="sm" loading={busy === `remove:${domain.name}`} disabled={Boolean(busy)} aria-label={`Remove ${domain.name}`} onClick={() => void run(`remove:${domain.name}`, async () => {
+                  await removeDomain(slug, domain.name);
+                  return (domains) => domains.filter((item) => item.name !== domain.name);
+                })}>Remove</Button>
+              </div>
+              {!domain.verifiedAt ? (
+                <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-3">
+                  <p className="text-[12px] text-faint">Add both records at your DNS provider, then select Verify. A root domain needs a provider that supports ALIAS or CNAME flattening.</p>
+                  <DnsRecord type="TXT" name={domain.record.name} value={domain.record.value} />
+                  {target ? <DnsRecord type="CNAME" name={domain.name} value={target} /> : null}
+                </div>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {target ? (
+        <form onSubmit={add} className="flex gap-2">
+          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="www.example.com" aria-label="Domain" autoCapitalize="none" spellCheck={false} className={mono} />
+          <Button type="submit" size="sm" className="h-10 shrink-0" loading={busy === "add"} disabled={!name.trim() || Boolean(busy)}>Add domain</Button>
+        </form>
+      ) : state ? <p className="text-[12.5px] text-faint">Custom domains are not enabled on this installation.</p>
+        : !error ? <p className="text-[12.5px] text-faint">Loading domains…</p> : null}
+      {error ? (
+        <p role="alert" className="mt-3 text-[12.5px] text-danger">
+          {error} {!state ? <button type="button" className="underline" onClick={() => void load()}>Retry</button> : null}
+        </p>
+      ) : null}
+    </Section>
+  );
+}
+
 export function ProjectSettings({ project, onChange }: { project: Project; onChange: (change: Partial<Project>) => void }) {
   const router = useRouter();
   const [deleting, setDeleting] = React.useState(false);
@@ -240,6 +382,8 @@ export function ProjectSettings({ project, onChange }: { project: Project; onCha
     <div className="space-y-4">
       <BuildSettings project={project} onSaved={onChange} />
       <EnvironmentSettings project={project} onSaved={(envKeys) => onChange({ envKeys })} />
+      <PreviewSettings project={project} onSaved={onChange} />
+      <DomainSettings slug={project.slug} />
       <Section danger title="Delete project" description="Takes the site offline immediately and permanently removes its deployments, logs and settings. The GitHub repository is not affected.">
         <Button variant="danger" size="sm" onClick={() => setDeleting(true)}>Delete project</Button>
       </Section>

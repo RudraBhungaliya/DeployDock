@@ -1,6 +1,6 @@
-import { Routing } from './app'
+import { Address, Routing } from './app'
 
-type Resolve = (slug: string) => Promise<Routing | null>
+type Resolve = (address: Address) => Promise<Routing | null>
 type Entry = { route: Routing | null; at: number }
 
 // Remembers live routes for a moment so that one page load does not repeat the
@@ -10,20 +10,21 @@ type Entry = { route: Routing | null; at: number }
 export function cachedResolver(resolve: Resolve, { freshMs = 2000, staleMs = 3600000, limit = 5000, now = Date.now } = {}): Resolve {
     const entries = new Map<string, Entry>()
     const pending = new Map<string, Promise<Routing | null>>()
-    return async slug => {
-        const known = entries.get(slug)
+    return async address => {
+        const key = Object.entries(address)[0].join(':')
+        const known = entries.get(key)
         if (known && now() - known.at < freshMs) return known.route
-        let lookup = pending.get(slug)
+        let lookup = pending.get(key)
         if (!lookup) {
-            lookup = resolve(slug).then(route => {
-                entries.delete(slug)
+            lookup = resolve(address).then(route => {
+                entries.delete(key)
                 if (route) {
-                    entries.set(slug, { route, at: now() })
+                    entries.set(key, { route, at: now() })
                     if (entries.size > limit) entries.delete(entries.keys().next().value!)
                 }
                 return route
-            }).finally(() => pending.delete(slug))
-            pending.set(slug, lookup)
+            }).finally(() => pending.delete(key))
+            pending.set(key, lookup)
         }
         try { return await lookup }
         catch (error) {

@@ -10,6 +10,7 @@ import githubRoutes from './modules/github/github.routes'
 import githubWebhookRoutes from './modules/github/github-webhook.routes'
 import buildWorkerRoutes from './modules/builds/build-worker.routes'
 import buildSourceRoutes from './modules/builds/build-source.routes'
+import { domainCheckRoutes } from './modules/domains/domains.routes'
 
 // Builds the HTTP application. Startup, background loops and shutdown are in api.ts.
 export function createApp() {
@@ -43,6 +44,7 @@ export function createApp() {
     app.use('/projects', projectRoutes)
     app.use('/github', githubRoutes)
     app.use('/internal/builds', buildWorkerRoutes)
+    app.use('/internal/domains', domainCheckRoutes)
     app.use('/build-source', buildSourceRoutes)
 
     app.get('/health', (req, res) => {

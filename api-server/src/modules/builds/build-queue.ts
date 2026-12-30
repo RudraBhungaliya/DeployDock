@@ -3,6 +3,7 @@ import { Deployment } from '../deployments/deployment.model'
 import { Project } from '../projects/project.model'
 import { githubReportFor } from '../github/github-deployments'
 import mongoose from 'mongoose'
+import { randomBytes } from 'crypto'
 
 export const BUILD_TOPIC = process.env.KAFKA_BUILD_TOPIC || 'deploydock.deployments'
 export const BUILD_GROUP = 'deploydock-build-dispatcher-v1'
@@ -36,17 +37,25 @@ export function parseBuildMessage(value: string): BuildMessage {
     return data
 }
 
-export async function enqueueDeployment(project: any, commitHash: string, trigger: 'manual' | 'push' = 'manual', message = '') {
+export async function enqueueDeployment(project: any, commitHash: string, trigger: 'manual' | 'push' | 'preview' = 'manual', message = '', branch: string = project.branch || 'main') {
     if (!/^[a-f0-9]{40}$/.test(commitHash)) throw new Error('A verified source commit is required')
+    if (trigger === 'preview') {
+        const ready = await Deployment.findOne({ projectId: project._id, trigger, branch, commitHash, status: 'SUCCESS', prunedAt: { $exists: false } })
+        if (ready) return ready
+    }
     let deployment
     const id = new mongoose.Types.ObjectId()
-    try { deployment = await Deployment.create({ _id: id, projectId: project._id, status: 'PENDING', commitHash, trigger,
-        commitMessage: message.split('\n')[0].trim().slice(0, 200) || undefined, githubReport: githubReportFor(project, id.toString()) }) }
+    const previewKey = randomBytes(10).toString('hex')
+    try { deployment = await Deployment.create({ _id: id, projectId: project._id, status: 'PENDING', commitHash, trigger, branch, previewKey,
+        commitMessage: message.split('\n')[0].trim().slice(0, 200) || undefined, githubReport: githubReportFor(project, id.toString(), trigger === 'preview' ? { branch, key: previewKey } : undefined) }) }
     catch (err: any) {
-        if (trigger !== 'push' || err.code !== 11000) throw err
-        deployment = await Deployment.findOne({ projectId: project._id, commitHash, trigger })
+        if (trigger === 'manual' || err.code !== 11000) throw err
+        deployment = await Deployment.findOne({ projectId: project._id, commitHash, trigger,
+            ...(trigger === 'preview' ? { branch, status: { $in: ['PENDING', 'BUILDING'] } } : {}) } as any)
     }
     if (!deployment) throw new Error('Deployment could not be queued')
+    // latestDeployment decides what may go live, so previews never touch it.
+    if (trigger === 'preview') return deployment
     await Project.updateOne({ _id: project._id, $or: [{ latestDeployment: { $exists: false } },
         { latestDeployment: null }, { latestDeployment: { $lt: deployment._id } }] }, { $set: { latestDeployment: deployment._id } })
     // The deployment itself is the durable outbox. A Kafka outage must not lose
@@ -62,7 +71,7 @@ export async function publishPending(producer: Producer) {
                 { $or: [{ queueLeaseUntil: { $exists: false } }, { queueLeaseUntil: { $lt: now } }] }] },
             { $set: { queueLeaseUntil: new Date(Date.now() + 60000) } }, { sort: { _id: 1 }, returnDocument: 'after' })
         if (!deployment) return
-        await Project.updateOne({ _id: deployment.projectId, $or: [{ latestDeployment: { $exists: false } },
+        if (deployment.trigger !== 'preview') await Project.updateOne({ _id: deployment.projectId, $or: [{ latestDeployment: { $exists: false } },
             { latestDeployment: null }, { latestDeployment: { $lt: deployment._id } }] }, { $set: { latestDeployment: deployment._id } })
         await producer.send({ topic: BUILD_TOPIC, acks: -1, messages: [{ key: deployment.projectId.toString(),
             value: JSON.stringify({ version: 1, deploymentId: deployment._id.toString() }) }] })

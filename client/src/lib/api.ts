@@ -23,7 +23,6 @@ export type Project = {
   buildCommand?: string;
   startCommand?: string;
   outputDir?: string;
-  customDomain?: string;
   createdAt: string;
   currentDeployment?: string | null;
   latestDeployment?: string | Deployment | null;
@@ -31,6 +30,8 @@ export type Project = {
   githubInstallationId?: number;
   githubSignInRequired?: boolean;
   autoDeploy?: boolean;
+  /** Builds pushes to other branches at their own address. */
+  previewBranches?: boolean;
   watchPaths?: string[];
   deploymentTarget?: DeploymentTarget;
   /** Names only. The API never returns saved values. */
@@ -53,7 +54,16 @@ export type Deployment = {
   startedAt?: string;
   finishedAt?: string;
   prunedAt?: string;
-  trigger?: "manual" | "push";
+  trigger?: "manual" | "push" | "preview";
+  branch?: string;
+  previewKey?: string;
+};
+
+export type CustomDomain = {
+  name: string;
+  verifiedAt: string | null;
+  /** TXT record that proves ownership. */
+  record: { name: string; value: string };
 };
 
 export type GitHubRepo = {
@@ -193,7 +203,7 @@ export const promoteDeployment = (slug: string, id: string) =>
   request<{ deployment: Deployment; autoDeploy: boolean }>(`${deploymentPath(slug, id)}/promote`, { method: "POST" }, "Could not make this deployment live");
 
 export type ProjectSettingsInput = Partial<Pick<CreateProjectInput,
-  "sourceDir" | "branch" | "installCommand" | "buildCommand" | "startCommand" | "outputDir" | "deploymentTarget" | "watchPaths">>;
+  "sourceDir" | "branch" | "installCommand" | "buildCommand" | "startCommand" | "outputDir" | "deploymentTarget" | "watchPaths">> & { previewBranches?: boolean };
 
 export const updateProject = async (slug: string, settings: ProjectSettingsInput) =>
   (await request<{ project: Project }>(`/projects/${encodeURIComponent(slug)}`,
@@ -206,6 +216,22 @@ export const updateEnvironment = async (slug: string, change: { set: Record<stri
 export const deleteProject = (slug: string) =>
   request<{ success: boolean }>(`/projects/${encodeURIComponent(slug)}`,
     { method: "DELETE", body: JSON.stringify({ confirm: slug }) }, "Could not delete the project");
+
+const domainsPath = (slug: string, name?: string) =>
+  `/projects/${encodeURIComponent(slug)}/domains${name ? `/${encodeURIComponent(name)}` : ""}`;
+
+/** `target` is null when the installation has not enabled custom domains. */
+export const listDomains = (slug: string, signal?: AbortSignal) =>
+  request<{ target: string | null; domains: CustomDomain[] }>(domainsPath(slug), { signal }, "Could not load domains");
+
+export const addDomain = async (slug: string, name: string) =>
+  (await request<{ domain: CustomDomain }>(domainsPath(slug), { method: "POST", body: JSON.stringify({ name }) }, "Could not add the domain")).domain;
+
+export const verifyDomain = async (slug: string, name: string) =>
+  (await request<{ domain: CustomDomain }>(`${domainsPath(slug, name)}/verify`, { method: "POST" }, "Could not verify the domain")).domain;
+
+export const removeDomain = (slug: string, name: string) =>
+  request<{ success: boolean }>(domainsPath(slug, name), { method: "DELETE" }, "Could not remove the domain");
 
 export const listRepos = async (signal?: AbortSignal) =>
   (
@@ -337,6 +363,12 @@ export const projectUrl = (slug: string) =>
   UI_PREVIEW
     ? `/preview-site/${encodeURIComponent(slug)}`
     : `https://${slug}.${APP_DOMAIN}`;
+
+/** Address of one finished deployment, or null when its files are not served. */
+export const previewUrl = (slug: string, deployment: Deployment) => {
+  if (deployment.status !== "SUCCESS" || !deployment.previewKey || deployment.prunedAt) return null;
+  return UI_PREVIEW ? `/preview-site/${encodeURIComponent(slug)}` : `https://d-${deployment.previewKey}.${APP_DOMAIN}`;
+};
 
 export function repoPath(gitUrl: string) {
   return gitUrl

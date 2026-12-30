@@ -13,7 +13,8 @@ export function validProjectName(name: unknown): name is string {
 }
 
 export function reservedProjectName(name: string) {
-    return reservedNames.has(name)
+    // d-<key> addresses open one deployment instead of a project.
+    return reservedNames.has(name) || /^d-[a-f0-9]{20}$/.test(name)
 }
 
 // Mirrors build-server/internal/config so mistakes are reported in the form
@@ -38,7 +39,7 @@ const targets = ['auto', 'static', 'nextjs-web', 'nodejs-web']
 
 // Validates the build settings present in a request. An empty string clears a
 // setting, and settings that are not sent are left out of the result.
-type BuildSettings = Partial<Pick<IProject, typeof commands[number] | 'sourceDir' | 'branch' | 'deploymentTarget' | 'watchPaths'>>
+type BuildSettings = Partial<Pick<IProject, typeof commands[number] | 'sourceDir' | 'branch' | 'deploymentTarget' | 'watchPaths' | 'previewBranches'>>
 export function buildSettings(body: any, source: { owner: string; repo: string }): BuildSettings {
     const settings: BuildSettings = {}
     for (const field of commands) {
@@ -52,6 +53,10 @@ export function buildSettings(body: any, source: { owner: string; repo: string }
     if (body.deploymentTarget !== undefined) {
         if (!targets.includes(body.deploymentTarget)) throw new SettingsError('Invalid deployment target')
         settings.deploymentTarget = body.deploymentTarget
+    }
+    if (body.previewBranches !== undefined) {
+        if (typeof body.previewBranches !== 'boolean') throw new SettingsError('previewBranches must be a boolean')
+        settings.previewBranches = body.previewBranches
     }
     if (body.watchPaths !== undefined) {
         if (!Array.isArray(body.watchPaths) || body.watchPaths.length > 50) throw new SettingsError('Use at most 50 additional watch paths')

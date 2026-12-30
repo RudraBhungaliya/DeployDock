@@ -14,6 +14,12 @@ const { createApp } = require('../dist/app')
 const { signToken } = require('../dist/modules/auth/session-token')
 const { Project } = require('../dist/modules/projects/project.model')
 const { Deployment } = require('../dist/modules/deployments/deployment.model')
+const { Domain } = require('../dist/modules/domains/domain.model')
+const { GitHubDelivery, GitHubInstallation } = require('../dist/modules/github/github-connection.model')
+const { processDelivery } = require('../dist/modules/github/github-events')
+const { reportStates } = require('../dist/modules/github/github-deployments')
+const github = require('../dist/modules/github/github-app')
+const dns = require('node:dns/promises')
 const { publishResult, webFunctionName } = require('../dist/modules/deployments/deployment-result')
 const { stopPendingBuilds } = require('../dist/modules/deployments/cancellation')
 const { removeDeletedProjects, pruneOldDeployments } = require('../dist/modules/deployments/cleanup')
@@ -29,7 +35,7 @@ const failure = name => Object.assign(new Error(name), { name })
 before(async () => {
   if (!url) return
   await mongoose.connect(`${url}/deploydock_lifecycle_${process.pid}`)
-  await Promise.all([Project.init(), Deployment.init()])
+  await Promise.all([Project.init(), Deployment.init(), Domain.init()])
   original = [S3Client, ECSClient, LambdaWebClient].map(client => [client, client.prototype.send])
   S3Client.prototype.send = async ({ constructor, input }) => {
     if (constructor.name === 'ListObjectsV2Command') return { Contents: [...objects.keys()].filter(key => key.startsWith(input.Prefix)).slice(0, 2).map(Key => ({ Key })) }
@@ -52,8 +58,9 @@ beforeEach(async () => {
   if (!url) return
   objects.clear(); functions.clear(); stopped = []
   delete process.env.ENCRYPTION_KEY; delete process.env.DEPLOYMENT_RETENTION
+  process.env.BASE_DOMAIN = 'example.test'; process.env.CUSTOM_DOMAIN_TARGET = 'sites.example.test'
   ecs = (name, input) => { if (name === 'StopTaskCommand') stopped.push(input.task); return { taskArns: [] } }
-  await Promise.all([Project.deleteMany({}), Deployment.deleteMany({})])
+  await Promise.all([Project, Deployment, Domain, GitHubDelivery, GitHubInstallation].map(model => model.deleteMany({})))
 })
 
 async function call(method, path, body, user = userId) {
@@ -225,4 +232,74 @@ test('a cancelled queued build does not promise a log that will never arrive', o
 
 test('readiness follows the database', options, async () => {
   assert.deepEqual((await call('GET', '/ready')).body, { status: 'ready' })
+})
+
+const allowed = async name => (await fetch(`http://127.0.0.1:${server.address().port}/internal/domains?domain=${name}`)).status
+test('a custom domain is served only for the account that proves it controls the DNS', options, async t => {
+  const records = {}, lookup = dns.Resolver.prototype.resolveTxt
+  t.after(() => { dns.Resolver.prototype.resolveTxt = lookup })
+  dns.Resolver.prototype.resolveTxt = async name => { if (!records[name]) throw Object.assign(failure('ENOTFOUND'), { code: 'ENOTFOUND' }); return records[name] }
+  await project(); await project('rival', { userId: otherId })
+  for (const name of ['', 'localhost', '10.0.0.1', 'a b.com', '-x.com', 'http://x.com', 'demo.example.test', 'example.test', 'x'.repeat(250) + '.com']) {
+    assert.equal((await call('POST', '/projects/demo/domains', { name })).status, 400, name)
+  }
+  // The rival asks first, which must not block or serve anything.
+  const rival = (await call('POST', '/projects/rival/domains', { name: 'www.shop.com' }, otherId)).body.domain
+  const mine = (await call('POST', '/projects/demo/domains', { name: 'WWW.Shop.com.' })).body.domain
+  assert.equal(mine.name, 'www.shop.com'); assert.notEqual(mine.record.value, rival.record.value)
+  assert.equal((await call('POST', '/projects/demo/domains', { name: 'www.shop.com' })).status, 409)
+  assert.equal((await call('POST', '/projects/demo/domains/www.shop.com/verify')).status, 409)
+  assert.equal(await allowed('www.shop.com'), 404)
+  records[mine.record.name] = [['v=spf1'], [mine.record.value.slice(0, 20), mine.record.value.slice(20)]]
+  assert.equal((await call('POST', '/projects/rival/domains/www.shop.com/verify', undefined, otherId)).status, 409)
+  assert.ok((await call('POST', '/projects/demo/domains/www.shop.com/verify')).body.domain.verifiedAt)
+  assert.equal(await allowed('www.shop.com'), 200); assert.equal(await allowed('other.shop.com'), 404)
+  // When the domain changes hands, the new owner's record moves it.
+  records[mine.record.name] = [[rival.record.value]]
+  assert.equal((await call('POST', '/projects/rival/domains/www.shop.com/verify', undefined, otherId)).status, 200)
+  assert.equal(await Domain.countDocuments({ name: 'www.shop.com', verifiedAt: { $type: 'date' } }), 1)
+  assert.equal((await call('GET', '/projects/demo/domains')).body.domains[0].verifiedAt, null)
+  assert.equal((await call('GET', '/projects/rival/domains')).status, 404)
+  assert.equal((await call('DELETE', '/projects/rival', { confirm: 'rival' }, otherId)).status, 202)
+  assert.equal(await allowed('www.shop.com'), 404)
+  await removeDeletedProjects(); assert.equal(await Domain.countDocuments({}), 1)
+  assert.equal((await call('DELETE', '/projects/demo/domains/www.shop.com')).status, 200)
+  delete process.env.CUSTOM_DOMAIN_TARGET
+  assert.equal((await call('POST', '/projects/demo/domains', { name: 'www.shop.com' })).status, 409)
+})
+
+test('branch previews build beside production, never go live by themselves and end with their branch', options, async t => {
+  const saved = [github.installationToken, github.githubGet]
+  t.after(() => { [github.installationToken, github.githubGet] = saved })
+  let head
+  github.installationToken = async () => 'fixture'
+  github.githubGet = async path => { assert.match(path, /commits\/feature%2Fnew$/); return { sha: head, commit: { message: 'Work' } } }
+  const demo = await project('demo', { githubInstallationId: 1, githubRepositoryId: 2, branch: 'main', autoDeploy: false })
+  const production = await build(demo)
+  const push = async (commit, extra) => { head = commit; await processDelivery({ _id: new mongoose.Types.ObjectId(), event: 'push', payload: { installationId: 1, repositoryId: 2, ref: 'refs/heads/feature/new', after: commit, ...extra } }) }
+  const previews = () => Deployment.find({ trigger: 'preview' }).sort({ _id: 1 }).select('+githubReport')
+  await push('1'.repeat(40)); assert.equal((await previews()).length, 0, 'Previews are off by default')
+  assert.equal((await call('PATCH', '/projects/demo', { previewBranches: 'yes' })).status, 400)
+  assert.equal((await call('PATCH', '/projects/demo', { previewBranches: true })).body.project.previewBranches, true)
+  await push('1'.repeat(40)); await push('1'.repeat(40)); await push('2'.repeat(40))
+  let [first, second] = await previews()
+  assert.equal((await previews()).length, 2, 'A repeated delivery must not build twice')
+  assert.deepEqual([first.status, second.status], ['CANCELLED', 'PENDING']); assert.equal(second.branch, 'feature/new')
+  assert.match(second.previewKey, /^[a-f0-9]{20}$/); assert.equal(second.githubReport.siteUrl, `https://d-${second.previewKey}.example.test/`)
+  await push('1'.repeat(40)); assert.equal((await previews()).length, 3, 'A cancelled commit can be built again')
+  const third = (await previews())[2], id = String(third._id)
+  // Neither finishing a preview nor cancelling production may promote it.
+  const waiting = await build(demo, 'PENDING')
+  assert.equal((await call('POST', `/projects/demo/deployments/${waiting._id}/cancel`)).status, 200)
+  const manifest = { ...production.runtime, deploymentId: id, assetPrefix: `__outputs/demo/${id}`, functionName: webFunctionName('demo', id) }
+  objects.set(`__deployments/demo/${id}/result.json`, JSON.stringify({ status: 'SUCCESS', manifest })); objects.set(`__outputs/demo/${id}/index.html`, 'x'); functions.add(manifest.functionName)
+  assert.equal((await call('POST', `/projects/demo/deployments/${id}/status`)).body.status, 'SUCCESS')
+  assert.equal(await live(demo), String(production._id))
+  assert.deepEqual(reportStates(await Deployment.findById(id), await Project.findById(demo._id)).slice(-1), ['success'])
+  await push('0'.repeat(40), { deleted: true })
+  assert.ok((await Deployment.findById(id)).prunedAt); assert.equal((await Project.findById(demo._id)).autoDeploy, false)
+  await pruneOldDeployments()
+  assert.ok(!objects.has(`__outputs/demo/${id}/index.html`)); assert.ok(functions.has(production.runtime.functionName))
+  assert.equal(functions.size, 1)
+  await push('1'.repeat(40)); assert.equal((await previews()).length, 4, 'A recreated branch builds again')
 })

@@ -14,6 +14,7 @@ import mongoose from 'mongoose'
 import { Deployment } from './modules/deployments/deployment.model'
 import { GitHubConnection, GitHubDelivery, GitHubInstallation } from './modules/github/github-connection.model'
 import { User } from './modules/auth/user.model'
+import { Domain } from './modules/domains/domain.model'
 
 const PORT = process.env.PORT || 9000
 
@@ -26,7 +27,7 @@ try { encryptionKey() } catch (error: any) { console.error(error.message); proce
 
 connectDB()
     .then(async () => {
-        await Promise.all([Deployment.init(), Project.init(), GitHubConnection.init(), GitHubDelivery.init(), GitHubInstallation.init(), User.init()])
+        await Promise.all([Deployment.init(), Project.init(), Domain.init(), GitHubConnection.init(), GitHubDelivery.init(), GitHubInstallation.init(), User.init()])
         await sealStoredSecrets()
         const stopReconciler = startReconciler()
         const stopPublisher = startBuildPublisher()

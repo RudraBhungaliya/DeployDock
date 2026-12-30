@@ -15,7 +15,7 @@ const descriptions: Record<ReportState, string> = {
 
 // Saved with the build's outbox record, without making any GitHub requests.
 // Existing historical jobs are deliberately not backfilled on server startup.
-export function githubReportFor(project: any, deploymentId: string): IGitHubReport | undefined {
+export function githubReportFor(project: any, deploymentId: string, preview?: { branch: string; key: string }): IGitHubReport | undefined {
     if (process.env.GITHUB_DEPLOYMENTS_ENABLED === 'false' || !project.githubInstallationId || !project.githubRepositoryId) return
     try {
         const source = repositoryFromURL(project.gitUrl)
@@ -24,8 +24,8 @@ export function githubReportFor(project: any, deploymentId: string): IGitHubRepo
         const log = new URL(`/project/${encodeURIComponent(project.slug)}`, clientUrl)
         log.searchParams.set('deployment', deploymentId)
         return { installationId: project.githubInstallationId, repositoryId: project.githubRepositoryId,
-            ...source, environment: `DeployDock / ${project.slug}`, logUrl: log.href,
-            siteUrl: new URL(`https://${project.slug}.${process.env.BASE_DOMAIN || 'deploydock.dev'}`).href,
+            ...source, environment: `DeployDock / ${project.slug}${preview ? ` / ${preview.branch}` : ''}`.slice(0, 255), logUrl: log.href,
+            siteUrl: new URL(`https://${preview ? `d-${preview.key}` : project.slug}.${process.env.BASE_DOMAIN || 'deploydock.dev'}`).href,
             sentStates: [], attempts: 0, done: false, nextAttemptAt: new Date() }
     } catch { console.error('GitHub deployment reporting configuration is invalid; the build can still proceed') }
 }
@@ -35,7 +35,8 @@ export function reportStates(deployment: any, project: any): ReportState[] {
     if (deployment.taskArn) states.push('in_progress')
     if (deployment.status === 'FAILED') states.push('failure')
     if (deployment.status === 'CANCELLED') states.push('inactive')
-    if (deployment.status === 'SUCCESS') {
+    if (deployment.status === 'SUCCESS' && deployment.trigger === 'preview') states.push(deployment.prunedAt ? 'inactive' : 'success')
+    else if (deployment.status === 'SUCCESS') {
         if (String(project?.currentDeployment) === String(deployment._id)) states.push('success')
         // Status and promotion are separate writes. Wait for promotion when this
         // is still the latest request rather than reporting an early inactive.
@@ -96,7 +97,7 @@ export async function syncGitHubReport(deployment: any) {
             if (!report.remoteId) {
                 await save({ createAttempted: true })
                 const { data } = await axios.post(prefix, { ref: deployment.commitHash, environment: report.environment,
-                    auto_merge: false, required_contexts: [], production_environment: true, transient_environment: false,
+                    auto_merge: false, required_contexts: [], production_environment: deployment.trigger !== 'preview', transient_environment: deployment.trigger === 'preview',
                     description: `DeployDock deployment for ${project.slug}`,
                     payload: { deploydockDeploymentId: String(deployment._id), projectSlug: project.slug } }, config)
                 if (!Number.isSafeInteger(data.id) || data.id <= 0) throw new Error('Invalid GitHub deployment ID')
@@ -121,7 +122,8 @@ export async function syncGitHubReport(deployment: any) {
         }
     }
     const last = wanted[wanted.length - 1]
-    const done = last === 'failure' || last === 'inactive'
+    // An expired preview is reported again by reopenReports.
+    const done = last === 'failure' || last === 'inactive' || (last === 'success' && deployment.trigger === 'preview')
     // Successful live deployments stay eligible for a cheap Mongo check. Once
     // a newer deployment is actually live, mark the old GitHub record inactive.
     await save({ done, attempts: 0, nextAttemptAt: new Date(Date.now() + (last === 'success' ? 30000 : 3000)) }, ['lastError'])

@@ -14,7 +14,7 @@ export async function promoteDeployment(project: any, id: string) {
     if (deployment.status !== 'SUCCESS') throw new PromotionError('Only a successful deployment can be made live.')
     if (deployment.prunedAt) throw new PromotionError('The files for this deployment were removed by the retention policy. Redeploy instead.')
     if (String(project.currentDeployment) === String(deployment._id)) throw new PromotionError('This deployment is already live.')
-    if (await Deployment.exists({ projectId: project._id, status: { $in: ACTIVE_STATUSES } })) {
+    if (await Deployment.exists({ projectId: project._id, status: { $in: ACTIVE_STATUSES }, trigger: { $ne: 'preview' } })) {
         throw new PromotionError('A build is in progress and would replace this deployment. Cancel it first.')
     }
     // The next push would undo a rollback, so automatic deployments pause.

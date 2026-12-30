@@ -51,9 +51,16 @@ export async function cancelDeployment(project: any, id: string) {
     if (!deployment) return null
     // An older build that is still running becomes the newest request again;
     // otherwise its result would never be promoted.
-    const running = await Deployment.findOne({ projectId: project._id, status: { $in: ACTIVE_STATUSES } }).sort({ _id: -1 })
+    const running = await Deployment.findOne({ projectId: project._id, status: { $in: ACTIVE_STATUSES }, trigger: { $ne: 'preview' } }).sort({ _id: -1 })
     if (running) await Project.updateOne({ _id: project._id, latestDeployment: deployment._id }, { $set: { latestDeployment: running._id } })
     try { await stopBuild(deployment) }
     catch (error: any) { console.error('Could not stop a cancelled build yet; it will be retried', id, error.name || 'Error') }
     return deployment
+}
+
+// Only the newest commit of a preview branch is worth a build slot.
+export async function cancelPreviewBuilds(project: any, branch: string, except?: IDeployment['_id']) {
+    const active: IDeployment[] = await Deployment.find({ projectId: project._id, trigger: 'preview', branch, status: { $in: ACTIVE_STATUSES },
+        ...(except ? { _id: { $lt: except } } : {}) }).select('_id')
+    for (const { _id } of active) await cancelDeployment(project, _id.toString())
 }

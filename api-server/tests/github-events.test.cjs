@@ -30,7 +30,7 @@ test('push routing matches installation, repository, branch and changed paths, w
     GitHubDelivery.updateOne = originals.receipt; github.installationToken = originals.token; github.githubGet = originals.get; queue.enqueueDeployment = originals.enqueue })
   let files = [{ filename: 'apps/docs/readme.md' }], head = 'a'.repeat(40), queued = 0, comparisonFailed = false, saved = 0
   const project = { gitUrl: 'https://github.com/owner/repo.git', sourceDir: 'apps/web', branch: 'feature/ui', currentDeployment: 'previous', watchPaths: [], autoDeploy: true, save: async () => { saved++ } }
-  Project.find = async filter => { assert.equal(filter.githubRepositoryId, 222); assert.equal(filter.githubInstallationId, 111); assert.equal(filter.branch, 'feature/ui'); assert.equal(filter.autoDeploy, true); return [project] }
+  Project.find = async filter => { assert.equal(filter.githubRepositoryId, 222); assert.equal(filter.githubInstallationId, 111); assert.deepEqual(filter.$or[0], { branch: 'feature/ui', autoDeploy: true }); return [project] }
   Deployment.findById = async () => ({ commitHash: 'b'.repeat(40) })
   GitHubInstallation.findOne = async () => null
   GitHubDelivery.updateOne = async () => ({ modifiedCount: 1 })

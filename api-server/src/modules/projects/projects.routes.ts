@@ -3,6 +3,7 @@ import { generateSlug } from 'random-word-slugs'
 import { authMiddleware } from '../auth/auth.middleware'
 import { User } from '../auth/user.model'
 import { enqueueDeployment } from '../builds/build-queue'
+import domainRoutes from '../domains/domains.routes'
 import deploymentRoutes, { deploymentCallbackRoutes } from '../deployments/deployments.routes'
 import { repositoryAccess, repositoryFromURL, githubGet } from '../github/github-app'
 import { GitHubSourceError } from '../github/github-source'
@@ -32,6 +33,7 @@ router.use(authMiddleware, limits.user)
 router.post(['/', '/:slug/redeploy'], limits.deploy)
 router.use('/github', repositoryRoutes)
 router.use(deploymentRoutes)
+router.use(domainRoutes)
 
 router.get('/check-name', async (req: Request, res: Response) => {
     const { name } = req.query
