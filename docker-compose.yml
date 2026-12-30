@@ -114,10 +114,12 @@ services:
       GITHUB_APP_CLIENT_SECRET: ${GITHUB_APP_CLIENT_SECRET:-}
       GITHUB_APP_CALLBACK_URL: https://api.${BASE_DOMAIN}/auth/github-app/callback
       GITHUB_APP_PRIVATE_KEY_PATH: /run/secrets/github-app.pem
+      DEPLOYMENT_RETENTION: ${DEPLOYMENT_RETENTION:-}
       GITHUB_DEPLOYMENTS_ENABLED: ${GITHUB_DEPLOYMENTS_ENABLED:-true}
       BASE_DOMAIN: ${BASE_DOMAIN:?Set BASE_DOMAIN in .env}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
       WORKER_API_TOKEN: ${WORKER_API_TOKEN:?Set WORKER_API_TOKEN in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       KAFKA_BROKERS: kafka:9092
     volumes:
       - ./.secrets:/run/secrets:ro
@@ -125,7 +127,7 @@ services:
       mongodb: {condition: service_healthy}
       redis: {condition: service_healthy}
     healthcheck:
-      test: [CMD, node, -e, 'fetch("http://127.0.0.1:9000/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:9000/ready").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
       interval: 15s
       timeout: 5s
       retries: 10
@@ -142,6 +144,7 @@ services:
       KAFKA_BROKERS: kafka:9092
       INTERNAL_API_URL: http://api-server:9000
       WORKER_API_TOKEN: ${WORKER_API_TOKEN:?Set WORKER_API_TOKEN in .env}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:-}
       AWS_ECS_CLUSTER: ${AWS_ECS_CLUSTER:?Set AWS_ECS_CLUSTER in .env}
       AWS_ECS_TASK_DEFINITION: ${AWS_ECS_TASK_DEFINITION:?Set AWS_ECS_TASK_DEFINITION in .env}
       AWS_ECS_SUBNETS: ${AWS_ECS_SUBNETS:?Set AWS_ECS_SUBNETS in .env}
@@ -167,6 +170,11 @@ services:
     depends_on:
       mongodb: {condition: service_healthy}
       redis: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:9002/health").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 15s
+      timeout: 5s
+      retries: 10
     mem_limit: 256m
 
   reverse-proxy:
@@ -177,6 +185,11 @@ services:
       MONGODB_URI: mongodb://deploydock:${MONGO_APP_PASSWORD}@mongodb:27017/deploydock?authSource=deploydock
     depends_on:
       mongodb: {condition: service_healthy}
+    healthcheck:
+      test: [CMD, node, -e, 'fetch("http://127.0.0.1:8000/healthz").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))']
+      interval: 15s
+      timeout: 5s
+      retries: 10
     mem_limit: 256m
 
   gateway:
@@ -192,8 +205,8 @@ services:
       - caddy-config:/config
     depends_on:
       api-server: {condition: service_healthy}
-      logs-service: {condition: service_started}
-      reverse-proxy: {condition: service_started}
+      logs-service: {condition: service_healthy}
+      reverse-proxy: {condition: service_healthy}
     mem_limit: 128m
 
 networks:

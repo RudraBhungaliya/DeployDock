@@ -7,7 +7,9 @@
         dns cloudflare {env.CF_API_TOKEN}
         resolvers 1.1.1.1 1.0.0.1
     }
-    encode gzip
+    # A byte range refers to the uncompressed file, so ranges are sent as they are.
+    @whole not header Range *
+    encode @whole gzip
 
     @api host api.{$BASE_DOMAIN}
     handle @api {
