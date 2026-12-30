@@ -88,3 +88,24 @@ test("preview API creates only in-memory samples and does not retain environment
   );
   store.close();
 });
+
+test("preview supports cancelling, rolling back, editing settings and deleting", () => {
+  const { store, finish } = fixture();
+  const call = (method, path, body = {}) => store.route(method, path, new URLSearchParams(), body);
+  const project = store.projects[0], slug = project.slug, before = project.currentDeployment;
+  const build = store.startBuild(project);
+  assert.equal(call("POST", `/projects/${slug}/deployments/${build._id}/cancel`).status, 200);
+  finish();
+  assert.equal(build.status, "CANCELLED");
+  assert.equal(project.currentDeployment, before);
+  const next = store.startBuild(project);
+  finish();
+  assert.equal(project.currentDeployment, next._id);
+  assert.equal(call("POST", `/projects/${slug}/deployments/${before}/promote`).status, 200);
+  assert.equal(project.currentDeployment, before);
+  assert.equal(call("PATCH", `/projects/${slug}`, { branch: "next" }).value.project.branch, "next");
+  assert.ok(!JSON.stringify(call("PATCH", `/projects/${slug}/env`, { set: { TOKEN: "hidden" } })).includes("hidden"));
+  assert.equal(call("DELETE", `/projects/${slug}`, { confirm: "no" }).status, 400);
+  assert.equal(call("DELETE", `/projects/${slug}`, { confirm: slug }).status, 202);
+  assert.equal(call("GET", `/projects/${slug}`).status, 404);
+});

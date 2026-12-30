@@ -15,13 +15,17 @@ function DashboardBody() {
   const [loading, setLoading] = React.useState(true);
   const [error, setError] = React.useState("");
 
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const load = React.useCallback(async (quiet = false) => {
+    if (!quiet) {
+      setLoading(true);
+      setError("");
+    }
     try {
       setProjects(await listProjects());
+      setError("");
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load projects");
+      // Keep showing the last known projects when a background refresh fails.
+      if (!quiet) setError(cause instanceof Error ? cause.message : "Could not load projects");
     } finally {
       setLoading(false);
     }
@@ -30,6 +34,19 @@ function DashboardBody() {
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  const building = projects.some((project) => ["PENDING", "BUILDING"].includes(project.latest?.status || ""));
+  React.useEffect(() => {
+    const refresh = () => {
+      if (!document.hidden) void load(true);
+    };
+    const timer = window.setInterval(refresh, building ? 5000 : 30000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [building, load]);
 
   return (
     <div>

@@ -29,3 +29,9 @@ export function absoluteTime(input: string | Date) {
 export function shortId(id: string) {
   return id.slice(-6);
 }
+
+export function duration(start?: string, end?: string) {
+  const seconds = Math.round((Date.parse(end || "") - Date.parse(start || "")) / 1000);
+  if (!Number.isFinite(seconds) || seconds < 0) return "";
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}

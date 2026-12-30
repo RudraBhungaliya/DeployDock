@@ -6,24 +6,32 @@ import { useParams } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
-  Copy,
   GitBranch,
   Globe2,
   Lock,
   RefreshCw,
   RotateCw,
+  Undo2,
+  X,
 } from "lucide-react";
 import ProtectedRoute from "@/components/auth/protected-route";
 import { AppShell } from "@/components/app/app-shell";
 import { GitHubButton } from "@/components/auth/github-button";
+import { ArchivedLog } from "@/components/app/archived-log";
+import { ProjectSettings } from "@/components/app/project-settings";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { SegmentedTabs } from "@/components/ui/tabs";
 import { LogStream } from "@/components/app/log-stream";
 import { StatusBadge } from "@/components/ui/badge";
 import { Button, buttonStyles } from "@/components/ui/button";
 import {
+  cancelDeployment,
   fetchDeploymentLogs,
+  getDeployment,
   getProject,
   listDeployments,
   projectUrl,
+  promoteDeployment,
   redeploy as triggerRedeploy,
   repoPath,
   APP_DOMAIN,
@@ -32,9 +40,9 @@ import {
   type Deployment,
   type Project,
 } from "@/lib/api";
-import { absoluteTime, relativeTime, shortId } from "@/lib/format";
+import { absoluteTime, duration, relativeTime, shortId } from "@/lib/format";
 import { cn } from "@/lib/cn";
-import { selectDeployment } from "@/lib/deployment-history";
+import { mergeDeployments, selectDeployment } from "@/lib/deployment-history";
 
 const ACTIVE = new Set(["BUILDING", "PENDING"]);
 
@@ -54,7 +62,12 @@ function ProjectBody() {
   const [logsError, setLogsError] = React.useState("");
   const [logsRetry, setLogsRetry] = React.useState(0);
   const [redeploying, setRedeploying] = React.useState(false);
-  const [copied, setCopied] = React.useState(false);
+  const [tab, setTab] = React.useState<"deployments" | "settings">("deployments");
+  const [cursor, setCursor] = React.useState<string | null | undefined>(undefined);
+  const [loadingMore, setLoadingMore] = React.useState(false);
+  const [action, setAction] = React.useState<{ kind: "cancel" | "promote"; deployment: Deployment } | null>(null);
+  const closeAction = React.useCallback(() => setAction(null), []);
+  const linkChecked = React.useRef(false);
   const [connecting, setConnecting] = React.useState(false);
   const [updatingAutomation, setUpdatingAutomation] = React.useState(false);
   const redeployLock = React.useRef(false);
@@ -64,15 +77,29 @@ function ProjectBody() {
     async (signal?: AbortSignal, selectLatest = false) => {
       const sequence = ++loadSequence.current;
       try {
-        const [nextProject, nextDeployments] = await Promise.all([
+        const [nextProject, page] = await Promise.all([
           getProject(slug, signal),
           listDeployments(slug, signal),
         ]);
         if (signal?.aborted || sequence !== loadSequence.current) return;
-        setProject(nextProject);
-        setDeployments(nextDeployments);
         const requested = new URLSearchParams(window.location.search).get("deployment");
-        setSelectedId(current => selectDeployment(nextDeployments, current, requested, selectLatest));
+        let incoming = page.deployments;
+        // A link from GitHub can point at a build older than the first page.
+        if (requested && !linkChecked.current && !incoming.some(item => item._id === requested)) {
+          const linked = await getDeployment(slug, requested, signal).catch(() => null);
+          if (signal?.aborted || sequence !== loadSequence.current) return;
+          if (linked) incoming = [...incoming, linked];
+        }
+        linkChecked.current = true;
+        setProject(nextProject);
+        // Refreshes cover the newest page; older pages already loaded stay.
+        setDeployments(current => mergeDeployments(current, incoming));
+        setCursor(current => (current === undefined ? page.nextCursor : current));
+        setSelectedId(current => {
+          // An older build that is selected is kept even though it is not in this page.
+          if (current && !selectLatest) return current;
+          return selectDeployment(incoming, current, requested, selectLatest);
+        });
         setError("");
       } catch (cause) {
         if (signal?.aborted || sequence !== loadSequence.current) return;
@@ -194,16 +221,29 @@ function ProjectBody() {
     }
   };
 
-  const copyLogs = async () => {
+  const loadMore = async () => {
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
     try {
-      await navigator.clipboard.writeText(logs);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1600);
-    } catch {
-      setLogsError(
-        "Copy was unavailable. Select the log text and copy it manually.",
-      );
+      const page = await listDeployments(slug, undefined, cursor);
+      setDeployments(current => mergeDeployments(current, page.deployments));
+      setCursor(page.nextCursor);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not load older deployments");
+    } finally {
+      setLoadingMore(false);
     }
+  };
+
+  const rollback = action?.kind === "promote" && Boolean(
+    deployments.find(item => item._id === project?.currentDeployment && item.createdAt > action.deployment.createdAt),
+  );
+  const runAction = async () => {
+    if (!action) return;
+    if (action.kind === "cancel") await cancelDeployment(slug, action.deployment._id);
+    else await promoteDeployment(slug, action.deployment._id);
+    setAction(null);
+    await load();
   };
 
   if (loading) {
@@ -351,13 +391,28 @@ function ProjectBody() {
       ) : null}
       {selected?.failureReason ? (
         <p
-          role="alert"
-          className="mt-5 rounded-lg border border-danger/25 p-3 text-[13px] text-danger"
+          role={selected.status === "CANCELLED" ? "status" : "alert"}
+          className={cn(
+            "mt-5 rounded-lg border p-3 text-[13px]",
+            selected.status === "CANCELLED" ? "border-white/[0.1] text-dim" : "border-danger/25 text-danger",
+          )}
         >
           {selected.failureReason}
         </p>
       ) : null}
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <SegmentedTabs
+        className="mt-6 sm:w-[280px]"
+        idPrefix="project"
+        value={tab}
+        onChange={setTab}
+        options={[{ value: "deployments", label: "Deployments" }, { value: "settings", label: "Settings" }]}
+      />
+      {tab === "settings" ? (
+        <div className="mt-4 max-w-[860px]">
+          <ProjectSettings project={project} onChange={change => setProject(current => current ? { ...current, ...change } : current)} />
+        </div>
+      ) : <>
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {[
           { label: "Folder", value: project.sourceDir || "/" },
           { label: "Build", value: project.buildCommand || "default" },
@@ -385,7 +440,7 @@ function ProjectBody() {
               Deployments
             </span>
             <span className="font-mono text-[10px] text-faint">
-              {deployments.length}
+              {deployments.length}{cursor ? "+" : ""}
             </span>
           </div>
 
@@ -416,11 +471,12 @@ function ProjectBody() {
                       )}
                     />
                     <span className="min-w-0">
-                      <span className="block truncate font-mono text-[11.5px] text-dim">
-                        #{shortId(deployment._id)}
+                      <span className="block truncate text-[12px] text-dim">
+                        {deployment.commitMessage || `Build #${shortId(deployment._id)}`}
                       </span>
-                      <span className="mt-0.5 block font-mono text-[10px] text-faint">
-                        {relativeTime(deployment.createdAt)}
+                      <span className="mt-0.5 block truncate font-mono text-[10px] text-faint">
+                        {deployment.commitHash ? `${deployment.commitHash.slice(0, 7)} · ` : ""}{relativeTime(deployment.createdAt)}
+                        {deployment._id === project.currentDeployment ? <span className="text-mint"> · live</span> : null}
                       </span>
                     </span>
                     <StatusBadge
@@ -430,6 +486,11 @@ function ProjectBody() {
                   </button>
                 );
               })}
+              {cursor ? (
+                <Button variant="ghost" size="sm" className="w-full" loading={loadingMore} onClick={() => void loadMore()}>
+                  Load older deployments
+                </Button>
+              ) : null}
             </div>
           )}
         </div>
@@ -443,20 +504,28 @@ function ProjectBody() {
                     build #{shortId(selected._id)}
                   </span>
                   <span className="font-mono text-[10px] text-faint">
-                    {absoluteTime(selected.createdAt)}
+                    {[
+                      absoluteTime(selected.createdAt),
+                      selected.trigger === "push" ? "from a push" : "started manually",
+                      duration(selected.startedAt, selected.finishedAt),
+                    ].filter(Boolean).join(" · ")}
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  {!live ? (
-                    <button
-                      type="button"
-                      onClick={() => void copyLogs()}
-                      disabled={logsLoading || !logs}
-                      className="inline-flex items-center gap-1.5 rounded border border-white/[0.1] px-2 py-1 font-mono text-[10px] text-faint hover:text-fg"
+                  {live ? (
+                    <Button variant="danger" size="sm" onClick={() => setAction({ kind: "cancel", deployment: selected })}>
+                      <X className="h-3 w-3" /> Cancel build
+                    </Button>
+                  ) : selected.status === "SUCCESS" && selected._id !== project.currentDeployment ? (
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={active || Boolean(selected.prunedAt)}
+                      title={selected.prunedAt ? "The files for this deployment were removed" : active ? "Wait for the current build or cancel it" : undefined}
+                      onClick={() => setAction({ kind: "promote", deployment: selected })}
                     >
-                      <Copy className="h-2.5 w-2.5" />
-                      {copied ? "copied" : "copy"}
-                    </button>
+                      <Undo2 className="h-3 w-3" /> Make live
+                    </Button>
                   ) : null}
                 </div>
               </div>
@@ -478,20 +547,14 @@ function ProjectBody() {
               ) : null}
               {live ? (
                 <LogStream slug={slug} deploymentId={selected._id} />
-              ) : (
-                <div className="max-h-[60vh] min-h-[320px] flex-1 overflow-y-auto bg-black/45 p-3.5 font-mono text-[11.5px] leading-[1.75]">
-                  {logsLoading ? (
-                    <div className="flex items-center gap-2.5 text-faint">
-                      <span className="h-3.5 w-3.5 animate-spin rounded-full border border-white/25 border-t-transparent" />
-                      Retrieving the archived log…
-                    </div>
-                  ) : (
-                    <pre className="whitespace-pre-wrap break-words text-dim">
-                      {logs}
-                    </pre>
-                  )}
+              ) : logs ? (
+                <ArchivedLog key={selected._id} text={logs} fileName={`${slug}-${shortId(selected._id)}.log`} />
+              ) : logsLoading ? (
+                <div className="flex items-center gap-2.5 p-3.5 font-mono text-[11.5px] text-faint">
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border border-white/25 border-t-transparent" />
+                  Retrieving the archived log…
                 </div>
-              )}
+              ) : null}
             </>
           ) : (
             <div className="grid flex-1 place-items-center px-6 text-center">
@@ -507,6 +570,25 @@ function ProjectBody() {
           )}
         </div>
       </div>
+      </>}
+      {action ? (
+        <ConfirmDialog
+          title={action.kind === "cancel" ? "Cancel this build?" : "Make this deployment live?"}
+          confirmLabel={action.kind === "cancel" ? "Cancel build" : "Make live"}
+          danger={action.kind === "cancel"}
+          onClose={closeAction}
+          onConfirm={runAction}
+        >
+          {action.kind === "cancel" ? (
+            <p>The build stops and its output is discarded. {project.currentDeployment ? "Your live site does not change." : ""}</p>
+          ) : (
+            <>
+              <p>Visitors get this version within a few seconds. Nothing is rebuilt, so it keeps the settings and variables it was built with.</p>
+              {rollback && project.autoDeploy ? <p>Automatic deployments will be paused so that the next push does not undo this. You can enable them again at any time.</p> : null}
+            </>
+          )}
+        </ConfirmDialog>
+      ) : null}
     </div>
   );
 }

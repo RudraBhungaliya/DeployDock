@@ -53,7 +53,7 @@ function createPreviewStore({
     };
     projects.push(project);
     deployments.set(slug, [
-      { _id: id, projectId: project._id, status: "SUCCESS", createdAt },
+      { _id: id, projectId: project._id, status: "SUCCESS", createdAt, trigger: "push", commitHash: "4f1c2ab9d0", commitMessage: "Refine the landing page layout", startedAt: createdAt, finishedAt: new Date(Date.parse(createdAt) + 74000).toISOString() },
     ]);
     append(slug, id, "Installing dependencies (preview)", "install");
     append(slug, id, "Added 184 packages", "install");
@@ -102,6 +102,9 @@ function createPreviewStore({
       projectId: project._id,
       status: "PENDING",
       createdAt: new Date().toISOString(),
+      trigger: "manual",
+      commitHash: "9be07d13c5",
+      commitMessage: "Preview build of the latest commit",
     };
     list.unshift(deployment);
     deployments.set(project.slug, list);
@@ -125,6 +128,8 @@ function createPreviewStore({
     stages.forEach(([stage, log], index) =>
       later(
         () => {
+          if (deployment.status === "CANCELLED") return;
+          deployment.startedAt ||= new Date().toISOString();
           deployment.status = "BUILDING";
           append(project.slug, deployment._id, log, stage);
         },
@@ -132,6 +137,8 @@ function createPreviewStore({
       ),
     );
     later(() => {
+      if (deployment.status === "CANCELLED") return;
+      deployment.finishedAt = new Date().toISOString();
       deployment.status = fail ? "FAILED" : "SUCCESS";
       if (fail) {
         deployment.failureReason = "Simulated build failure";
@@ -168,7 +175,7 @@ function createPreviewStore({
         "preview." +
         Buffer.from(JSON.stringify(payload)).toString("base64url") +
         ".local-only";
-      return { status: 302, location: `/auth/callback?token=${token}` };
+      return { status: 302, location: `/auth/callback#token=${token}` };
     }
     if (path === "/projects/github/repos")
       return json({
@@ -248,7 +255,13 @@ function createPreviewStore({
           (project) => project.slug === query.get("name"),
         ),
       });
-    if (path === "/projects" && method === "GET") return json({ projects });
+    if (path === "/projects" && method === "GET")
+      return json({
+        projects: projects.map((project) => ({
+          ...project,
+          latest: deployments.get(project.slug)?.[0] || null,
+        })),
+      });
     if (path === "/projects" && method === "POST") {
       const slug = body.project_name || "preview-" + randomUUID().slice(0, 6);
       if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug))
@@ -270,6 +283,7 @@ function createPreviewStore({
         buildCommand: body.buildCommand,
         outputDir: body.outputDir,
         deploymentTarget: body.deploymentTarget || "auto",
+        envKeys: Object.keys(body.envVars || {}).sort(),
         createdAt: new Date().toISOString(),
       };
       projects.unshift(project);
@@ -283,8 +297,47 @@ function createPreviewStore({
     if (parts[0] !== "projects" || !project)
       return json({ error: "Preview project not found." }, 404);
     if (parts.length === 2 && method === "GET") return json({ project });
+    if (parts.length === 2 && method === "PATCH") {
+      for (const key of ["branch", "sourceDir", "deploymentTarget", "installCommand", "buildCommand", "startCommand", "outputDir", "watchPaths"])
+        if (body[key] !== undefined) project[key] = body[key];
+      return json({ project });
+    }
+    if (parts.length === 2 && method === "DELETE") {
+      if (body.confirm !== project.slug)
+        return json({ error: "Type the project name to confirm deletion" }, 400);
+      projects.splice(projects.indexOf(project), 1);
+      deployments.delete(project.slug);
+      return json({ success: true }, 202);
+    }
+    if (parts[2] === "env" && method === "PATCH") {
+      // Values are dropped: the preview keeps names only.
+      const keys = new Set(project.envKeys || []);
+      (body.remove || []).forEach((key) => keys.delete(key));
+      Object.keys(body.set || {}).forEach((key) => keys.add(key));
+      project.envKeys = [...keys].sort();
+      return json({ envKeys: project.envKeys });
+    }
     if (parts[2] === "deployments" && parts.length === 3)
-      return json({ deployments: deployments.get(project.slug) || [] });
+      return json({ deployments: deployments.get(project.slug) || [], nextCursor: null });
+    const deployment =
+      parts[2] === "deployments" &&
+      deployments.get(project.slug)?.find((item) => item._id === parts[3]);
+    if (deployment && parts.length === 4) return json({ deployment });
+    if (deployment && parts[4] === "cancel" && method === "POST") {
+      if (!["PENDING", "BUILDING"].includes(deployment.status))
+        return json({ error: "This deployment has already finished." }, 409);
+      deployment.status = "CANCELLED";
+      deployment.finishedAt = new Date().toISOString();
+      deployment.failureReason = "Cancelled before it went live.";
+      append(project.slug, deployment._id, deployment.failureReason, "finalize", "warn");
+      return json({ deployment });
+    }
+    if (deployment && parts[4] === "promote" && method === "POST") {
+      if (deployment.status !== "SUCCESS")
+        return json({ error: "Only a successful deployment can be made live." }, 409);
+      project.currentDeployment = deployment._id;
+      return json({ deployment, autoDeploy: false });
+    }
     if (parts[2] === "deployments" && parts[4] === "logs") {
       const entries = output.get(parts[3]);
       if (!entries) return json({ error: "Preview log not found." }, 404);

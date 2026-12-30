@@ -6,6 +6,7 @@ const statusStyles: Record<DeploymentStatus, { dot: string; text: string; label:
   BUILDING: { dot: "bg-accent", text: "text-accent", label: "Building" },
   SUCCESS: { dot: "bg-mint", text: "text-mint", label: "Ready" },
   FAILED: { dot: "bg-danger", text: "text-danger", label: "Failed" },
+  CANCELLED: { dot: "bg-white/30", text: "text-faint", label: "Cancelled" },
 };
 
 export function StatusBadge({ status, className }: { status: DeploymentStatus; className?: string }) {

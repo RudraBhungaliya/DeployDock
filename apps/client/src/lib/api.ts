@@ -32,9 +32,15 @@ export type Project = {
   githubSignInRequired?: boolean;
   autoDeploy?: boolean;
   watchPaths?: string[];
+  deploymentTarget?: DeploymentTarget;
+  /** Names only. The API never returns saved values. */
+  envKeys?: string[];
+  /** Newest deployment, included in project listings. */
+  latest?: Pick<Deployment, "_id" | "status" | "createdAt" | "commitHash" | "commitMessage"> | null;
 };
 
-export type DeploymentStatus = "PENDING" | "BUILDING" | "SUCCESS" | "FAILED";
+export type DeploymentTarget = "auto" | "static" | "nextjs-web" | "nodejs-web";
+export type DeploymentStatus = "PENDING" | "BUILDING" | "SUCCESS" | "FAILED" | "CANCELLED";
 
 export type Deployment = {
   _id: string;
@@ -43,6 +49,10 @@ export type Deployment = {
   createdAt: string;
   failureReason?: string;
   commitHash?: string;
+  commitMessage?: string;
+  startedAt?: string;
+  finishedAt?: string;
+  prunedAt?: string;
   trigger?: "manual" | "push";
 };
 
@@ -75,7 +85,7 @@ export type CreateProjectInput = {
   startCommand?: string;
   outputDir?: string;
   envVars?: Record<string, string>;
-  deploymentTarget?: "auto" | "static" | "nextjs-web" | "nodejs-web";
+  deploymentTarget?: DeploymentTarget;
   autoDeploy?: boolean;
   watchPaths?: string[];
 };
@@ -161,14 +171,41 @@ export const getProject = async (slug: string, signal?: AbortSignal) =>
     )
   ).project;
 
-export const listDeployments = async (slug: string, signal?: AbortSignal) =>
-  (
-    await request<{ deployments?: Deployment[] }>(
-      `/projects/${encodeURIComponent(slug)}/deployments`,
-      { signal },
-      "Could not load deployments",
-    )
-  ).deployments ?? [];
+export const listDeployments = async (slug: string, signal?: AbortSignal, before?: string) => {
+  const page = await request<{ deployments?: Deployment[]; nextCursor?: string | null }>(
+    `/projects/${encodeURIComponent(slug)}/deployments${before ? `?before=${encodeURIComponent(before)}` : ""}`,
+    { signal },
+    "Could not load deployments",
+  );
+  return { deployments: page.deployments ?? [], nextCursor: page.nextCursor ?? null };
+};
+
+const deploymentPath = (slug: string, id: string) =>
+  `/projects/${encodeURIComponent(slug)}/deployments/${encodeURIComponent(id)}`;
+
+export const getDeployment = async (slug: string, id: string, signal?: AbortSignal) =>
+  (await request<{ deployment: Deployment }>(deploymentPath(slug, id), { signal }, "Could not load that deployment")).deployment;
+
+export const cancelDeployment = (slug: string, id: string) =>
+  request<{ deployment: Deployment }>(`${deploymentPath(slug, id)}/cancel`, { method: "POST" }, "Could not cancel the build");
+
+export const promoteDeployment = (slug: string, id: string) =>
+  request<{ deployment: Deployment; autoDeploy: boolean }>(`${deploymentPath(slug, id)}/promote`, { method: "POST" }, "Could not make this deployment live");
+
+export type ProjectSettingsInput = Partial<Pick<CreateProjectInput,
+  "sourceDir" | "branch" | "installCommand" | "buildCommand" | "startCommand" | "outputDir" | "deploymentTarget" | "watchPaths">>;
+
+export const updateProject = async (slug: string, settings: ProjectSettingsInput) =>
+  (await request<{ project: Project }>(`/projects/${encodeURIComponent(slug)}`,
+    { method: "PATCH", body: JSON.stringify(settings) }, "Could not save settings")).project;
+
+export const updateEnvironment = async (slug: string, change: { set: Record<string, string>; remove: string[] }) =>
+  (await request<{ envKeys: string[] }>(`/projects/${encodeURIComponent(slug)}/env`,
+    { method: "PATCH", body: JSON.stringify(change) }, "Could not save environment variables")).envKeys;
+
+export const deleteProject = (slug: string) =>
+  request<{ success: boolean }>(`/projects/${encodeURIComponent(slug)}`,
+    { method: "DELETE", body: JSON.stringify({ confirm: slug }) }, "Could not delete the project");
 
 export const listRepos = async (signal?: AbortSignal) =>
   (

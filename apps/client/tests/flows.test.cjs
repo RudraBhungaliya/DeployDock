@@ -180,3 +180,24 @@ test("expired API sessions notify the auth provider; aborted requests keep their
     (error) => error === expected,
   );
 });
+
+test("archived logs are split into lines, classified and filtered", () => {
+  const { filterLog } = load("build-log.ts");
+  const text = "[2026-01-01] [install] [info] added 10 packages\n[2026-01-01] [build] [error] Type failed\nplain error text\n";
+  assert.deepEqual(Array.from(filterLog(text), (line) => line.level), ["info", "error", "info"]);
+  assert.deepEqual(Array.from(filterLog(text, " TYPE "), (line) => line.number), [1]);
+  assert.equal(filterLog(text, "absent").length, 0);
+});
+
+test("refreshing deployment history keeps older pages and updates statuses", () => {
+  const { mergeDeployments } = load("deployment-history.ts");
+  const item = (id, day, status) => ({ _id: id, createdAt: `2026-01-0${day}T00:00:00Z`, status });
+  const merged = mergeDeployments([item("b", 2, "BUILDING"), item("a", 1, "SUCCESS")], [item("c", 3, "PENDING"), item("b", 2, "SUCCESS")]);
+  assert.deepEqual(Array.from(merged, (entry) => `${entry._id}:${entry.status}`), ["c:PENDING", "b:SUCCESS", "a:SUCCESS"]);
+});
+
+test("build durations are readable and hidden while unknown", () => {
+  const { duration } = load("format.ts");
+  assert.equal(duration("2026-01-01T00:00:00Z", "2026-01-01T00:01:14Z"), "1m 14s");
+  assert.equal(duration("2026-01-01T00:00:00Z", undefined), "");
+});
