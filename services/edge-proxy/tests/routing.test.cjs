@@ -96,3 +96,49 @@ test('routing refuses arbitrary origins, malformed paths and internal health rou
   assert.equal((await request('/.deploydock/health')).status, 404)
   assert.equal(calls.forwards.length, 0)
 })
+
+const staticSite = files => ({
+  resolve: async () => ({ slug: 'demo', deploymentId: 'deployment', runtime: { target: 'static' } }),
+  asset: async (key, conditions = {}) => {
+    const body = files[key.replace('__outputs/demo/deployment', '')]
+    if (body === undefined) throw Object.assign(new Error(), { name: 'NoSuchKey' })
+    if (conditions.ifNoneMatch === '"v1"') throw Object.assign(new Error(), { name: '304', $metadata: { httpStatusCode: 304 } })
+    if (conditions.range === 'bytes=900-') throw Object.assign(new Error(), { name: 'InvalidRange', $metadata: { httpStatusCode: 416 } })
+    if (conditions.range) return { body: Readable.from(body.slice(0, 2)), contentLength: 2, contentRange: `bytes 0-1/${body.length}`, etag: '"v1"' }
+    return { body: Readable.from(body), contentLength: Buffer.byteLength(body), etag: '"v1"', contentType: 'text/html' }
+  }
+})
+test('unchanged files answer 304 and media players can request byte ranges', async t => {
+  const { request } = setup(t, staticSite({ '/index.html': 'home', '/clip.mp4': 'movie' }))
+  const page = await request('/')
+  assert.equal(page.headers.etag, '"v1"'); assert.equal(page.headers['content-length'], '4'); assert.equal(page.headers['x-content-type-options'], 'nosniff')
+  const cached = await request('/', { headers: { 'if-none-match': '"v1"' } })
+  assert.equal(cached.status, 304); assert.equal(cached.body.length, 0); assert.equal(cached.headers.etag, '"v1"')
+  const part = await request('/clip.mp4', { headers: { range: 'bytes=0-1' } })
+  assert.equal(part.status, 206); assert.equal(part.headers['content-range'], 'bytes 0-1/5'); assert.equal(part.body.toString(), 'mo')
+  assert.equal((await request('/clip.mp4', { headers: { range: 'bytes=900-' } })).status, 416)
+  const head = await request('/clip.mp4', { method: 'HEAD' })
+  assert.equal(head.headers['content-length'], '5'); assert.equal(head.body.length, 0)
+})
+test('a site with its own 404 page returns it instead of the homepage', async t => {
+  const { request } = setup(t, staticSite({ '/index.html': 'home', '/404.html': 'lost' }))
+  const page = await request('/unknown', { headers: { accept: 'text/html' } })
+  assert.equal(page.status, 404); assert.equal(page.body.toString(), 'lost')
+})
+test('the health check is answered only for the container itself', async t => {
+  const { request } = setup(t, { ready: () => false })
+  assert.equal((await request('/healthz', { headers: { host: '127.0.0.1' } })).status, 503)
+  assert.equal((await request('/healthz')).body.toString(), 'runtime-ok')
+})
+test('live routes are cached briefly, shared between requests and kept through a database outage', async () => {
+  const { cachedResolver } = require('../dist/route-cache')
+  let time = 0, calls = 0, result = { slug: 'demo', deploymentId: 'one' }
+  const resolve = cachedResolver(async () => { calls++; if (result instanceof Error) throw result; return result }, { freshMs: 100, staleMs: 1000, now: () => time })
+  await Promise.all([resolve('demo'), resolve('demo')]); await resolve('demo'); assert.equal(calls, 1)
+  time = 150; result = { slug: 'demo', deploymentId: 'two' }; assert.equal((await resolve('demo')).deploymentId, 'two')
+  time = 300; result = new Error('database down'); assert.equal((await resolve('demo')).deploymentId, 'two')
+  await assert.rejects(resolve('unknown'), /database down/)
+  time = 5000; await assert.rejects(resolve('demo'), /database down/)
+  result = null; assert.equal(await resolve('demo'), null)
+  result = { slug: 'demo', deploymentId: 'three' }; assert.equal((await resolve('demo')).deploymentId, 'three', 'A missing route must not be cached')
+})

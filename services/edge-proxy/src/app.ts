@@ -9,10 +9,16 @@ export interface WebRuntime {
     staticPrefixes?: string[]
 }
 export interface Routing { slug: string; deploymentId: string; runtime?: WebRuntime }
+export interface AssetConditions { ifNoneMatch?: string; range?: string }
+export interface Asset {
+    body: Readable; contentType?: string; cacheControl?: string; etag?: string
+    contentLength?: number; contentRange?: string; lastModified?: Date
+}
 export interface ProxyDependencies {
     resolve(slug: string): Promise<Routing | null>
-    asset(key: string): Promise<{ body: Readable; contentType?: string; cacheControl?: string; etag?: string }>
+    asset(key: string, conditions?: AssetConditions): Promise<Asset>
     forward(runtime: WebRuntime, req: Request, res: Response): Promise<void>
+    ready?(): boolean
 }
 export function validWebEndpoint(raw: string, region: string) {
     try {
@@ -21,15 +27,30 @@ export function validWebEndpoint(raw: string, region: string) {
             new RegExp(`^[a-z0-9-]+\\.[a-z0-9-]+\\.lambda-web\\.${region.replace(/[^a-z0-9-]/g, '')}\\.on\\.aws$`).test(url.hostname)
     } catch { return false }
 }
+const missing = (error: any) => ['NoSuchKey', 'NotFound'].includes(error.name)
+
+// Browsers get a readable page; other clients keep the plain message.
+function refuse(req: Request, res: Response, status: number, title: string, message: string) {
+    res.status(status).setHeader('Cache-Control', 'no-store')
+    if (!(req.headers.accept || '').includes('text/html')) return res.type('text/plain').send(message)
+    return res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;background:#080808;color:#f5f5f5;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh"><main style="padding:32px;max-width:480px"><p style="color:#ff8a3d;font:12px ui-monospace,monospace;margin:0">${status}</p><h1 style="font-size:24px;margin:8px 0">${title}</h1><p style="color:#a3a3a3;margin:0">${message}</p></main></body></html>`)
+}
+
 export function createApp(deps: ProxyDependencies) {
     const app = express()
     app.disable('x-powered-by')
+    app.get('/healthz', (req, res, next) => {
+        // Reachable only from inside the container: Caddy never sends this host.
+        if (!['127.0.0.1', 'localhost'].includes(req.hostname)) return next()
+        const ready = deps.ready?.() !== false
+        res.status(ready ? 200 : 503).json({ status: ready ? 'ready' : 'unavailable' })
+    })
     app.use(async (req, res) => {
         try {
             const slug = req.hostname.split('.')[0]
-            if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) return res.status(404).send('Project not found')
+            if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) return refuse(req, res, 404, 'Project not found', 'There is no project at this address.')
             const route = await deps.resolve(slug)
-            if (!route) return res.status(404).send('No active deployment found for this project.')
+            if (!route) return refuse(req, res, 404, 'Nothing is live here yet', 'No active deployment found for this project.')
             let path: string
             try { path = decodeURIComponent(req.originalUrl.split('?')[0]) }
             catch { return res.status(400).send('Invalid asset path') }
@@ -44,25 +65,40 @@ export function createApp(deps: ProxyDependencies) {
             if (isAsset) {
                 if (!['GET', 'HEAD'].includes(req.method)) return res.status(405).send('Method not allowed')
                 const prefix = `__outputs/${slug}/${route.deploymentId}`
-                let asset
-                try { asset = await deps.asset(prefix + (path === '/' ? '/index.html' : path)) }
+                const conditions: AssetConditions = { ifNoneMatch: req.headers['if-none-match'],
+                    range: req.method === 'GET' && !req.headers['if-range'] ? req.headers.range : undefined }
+                let asset: Asset | undefined
+                let status = 200
+                try { asset = await deps.asset(prefix + (path === '/' ? '/index.html' : path), conditions) }
                 catch (error: any) {
-                    if ((!spa && web) || !['NoSuchKey', 'NotFound'].includes(error.name)) throw error
+                    if ((!spa && web) || !missing(error)) throw error
                     // Static generators emit either /page.html or /page/index.html.
                     // Resolve those pages before falling back to a client-side router.
                     const htmlPaths = path.endsWith('/') ? [path + 'index.html'] :
                         !path.split('/').pop()?.includes('.') ? [path + '.html', path + '/index.html'] : []
                     for (const htmlPath of htmlPaths) {
-                        try { asset = await deps.asset(prefix + htmlPath); break }
+                        try { asset = await deps.asset(prefix + htmlPath, conditions); break }
                         catch (pageError: any) {
-                            if (!['NoSuchKey', 'NotFound'].includes(pageError.name)) throw pageError
+                            if (!missing(pageError)) throw pageError
                         }
                     }
                     if (!asset) {
                         if (!(req.headers.accept || '').includes('text/html')) return res.status(404).send('Not found')
-                        asset = await deps.asset(prefix + '/index.html')
+                        // A site that ships its own 404 page is not a client-side
+                        // app, so unknown addresses must not return the homepage.
+                        try { asset = await deps.asset(prefix + '/404.html'); status = 404 }
+                        catch (pageError: any) {
+                            if (!missing(pageError)) throw pageError
+                            asset = await deps.asset(prefix + '/index.html', { ifNoneMatch: conditions.ifNoneMatch })
+                        }
                     }
                 }
+                res.status(asset.contentRange ? 206 : status)
+                res.setHeader('X-Content-Type-Options', 'nosniff')
+                res.setHeader('Accept-Ranges', 'bytes')
+                if (asset.contentRange) res.setHeader('Content-Range', asset.contentRange)
+                if (asset.contentLength !== undefined) res.setHeader('Content-Length', asset.contentLength)
+                if (asset.lastModified) res.setHeader('Last-Modified', asset.lastModified.toUTCString())
                 if (asset.contentType) res.setHeader('Content-Type', asset.contentType)
                 if (asset.cacheControl) res.setHeader('Cache-Control', asset.cacheControl)
                 if (asset.etag) res.setHeader('ETag', asset.etag)
@@ -76,9 +112,15 @@ export function createApp(deps: ProxyDependencies) {
             await deps.forward(runtime, req, res)
         } catch (error: any) {
             if (res.headersSent) return res.destroy()
-            if (['NoSuchKey', 'NotFound'].includes(error.name)) return res.status(404).send('Not found')
+            const upstream = error.$metadata?.httpStatusCode
+            if (upstream === 304) {
+                if (req.headers['if-none-match']) res.setHeader('ETag', error.$response?.headers?.etag || req.headers['if-none-match'])
+                return res.status(304).end()
+            }
+            if (upstream === 416) return res.status(416).send('Range not satisfiable')
+            if (missing(error)) return res.status(404).send('Not found')
             console.error('Deployment routing failed:', error.name || 'Error')
-            return res.status(502).send('Deployment is temporarily unavailable')
+            return refuse(req, res, 502, 'Temporarily unavailable', 'Deployment is temporarily unavailable')
         }
     })
     return app
