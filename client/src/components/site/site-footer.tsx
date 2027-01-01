@@ -34,17 +34,17 @@ const columns = [
 
 export function SiteFooter() {
   return (
-    <footer className="relative border-t border-white/[0.07] bg-ink">
-      <div className="mx-auto w-full px-5 py-14 sm:px-8">
+    <footer className="relative on-dark">
+      <div className="mx-auto w-full max-w-[1240px] px-5 py-14 sm:px-8">
         <div className="grid gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div>
             <Logo />
-            <p className="mt-4 max-w-[260px] text-[13px] leading-relaxed text-faint">
+            <p className="mt-4 max-w-[260px] text-[14px] leading-relaxed text-faint">
               A deployment platform for frontends. Connect a repository, choose
               a folder, get a URL.
             </p>
-            <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/[0.08] px-2.5 py-1 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
-              <span className="h-1.5 w-1.5 rounded-full bg-mint" />
+            <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-line/[0.08] px-2.5 py-1 text-[13px] text-faint">
+              <span className="h-1.5 w-1.5 rounded-full bg-success" />
               GitHub to deployment
             </div>
           </div>
@@ -57,7 +57,7 @@ export function SiteFooter() {
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="link-underline text-[13px] text-dim transition-colors duration-200 hover:text-fg"
+                      className="link-underline text-[14px] text-dim transition-colors duration-200 hover:text-fg"
                     >
                       {link.label}
                     </Link>
@@ -68,8 +68,8 @@ export function SiteFooter() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col gap-3 border-t border-white/[0.06] pt-6 font-mono text-[10px] uppercase tracking-[0.14em] text-faint sm:flex-row sm:items-center sm:justify-between">
-          <span>© 2026 DeployDock</span>
+        <div className="mt-12 flex flex-col gap-3 border-t border-line/[0.06] pt-6 text-[13px] text-faint sm:flex-row sm:items-center sm:justify-between">
+          <span>© 2027 DeployDock</span>
           <span className="flex items-center gap-4">
             <span>Built on AWS</span>
             <span aria-hidden>·</span>

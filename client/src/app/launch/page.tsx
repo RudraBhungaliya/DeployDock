@@ -99,22 +99,22 @@ function Stepper({
               disabled={index > step}
               className={cn(
                 "flex items-center gap-2 rounded-md px-1.5 py-1 transition-colors",
-                index < step && "hover:bg-white/[0.04]",
+                index < step && "hover:bg-line/[0.04]",
               )}
             >
               <span
                 className={cn(
-                  "grid h-5 w-5 place-items-center rounded-full border font-mono text-[10px]",
-                  active && "border-accent bg-accent text-ink",
+                  "grid h-5 w-5 place-items-center rounded-full border font-mono text-[11px]",
+                  active && "border-accent bg-accent text-black",
                   done && "border-accent/40 bg-accent/[0.1] text-accent",
-                  !active && !done && "border-white/[0.12] text-faint",
+                  !active && !done && "border-line/[0.12] text-faint",
                 )}
               >
                 {done ? <Check className="h-2.5 w-2.5" /> : `0${index + 1}`}
               </span>
               <span
                 className={cn(
-                  "text-[12px]",
+                  "text-[13px]",
                   active ? "text-fg" : done ? "text-dim" : "text-faint",
                 )}
               >
@@ -126,7 +126,7 @@ function Stepper({
                 aria-hidden
                 className={cn(
                   "h-px w-6",
-                  done ? "bg-accent/40" : "bg-white/[0.1]",
+                  done ? "bg-accent/40" : "bg-line/[0.1]",
                 )}
               />
             ) : null}
@@ -150,8 +150,8 @@ function DetectionPanel({
 }) {
   if (detecting) {
     return (
-      <div className="flex items-center gap-2.5 rounded-lg border border-white/[0.08] bg-white/[0.02] px-3 py-2.5 text-[12px] text-dim">
-        <span className="h-3.5 w-3.5 animate-spin rounded-full border border-white/25 border-t-transparent" />
+      <div className="flex items-center gap-2.5 rounded-lg border border-line/[0.08] bg-line/[0.02] px-3 py-2.5 text-[13px] text-dim">
+        <span className="h-3.5 w-3.5 animate-spin rounded-full border border-line/25 border-t-transparent" />
         Reading the manifest at{" "}
         {path ? (
           <code className="font-mono text-fg">{path}</code>
@@ -165,7 +165,7 @@ function DetectionPanel({
 
   if (error) {
     return (
-      <div className="flex items-start gap-2.5 rounded-lg border border-warn/20 bg-warn/[0.05] px-3 py-2.5 text-[12px] text-warn">
+      <div className="flex items-start gap-2.5 rounded-lg border border-warn/20 bg-warn/[0.05] px-3 py-2.5 text-[13px] text-warn">
         <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
         <span>{error}</span>
       </div>
@@ -181,7 +181,7 @@ function DetectionPanel({
     <div
       className={cn(
         "rounded-lg border px-3 py-3",
-        supported && "border-mint/20 bg-mint/[0.04]",
+        supported && "border-success/20 bg-success/[0.04]",
         partial && "border-warn/20 bg-warn/[0.04]",
         !supported && !partial && "border-danger/25 bg-danger/[0.05]",
       )}
@@ -190,18 +190,18 @@ function DetectionPanel({
         <span
           className={cn(
             "grid h-6 w-6 place-items-center rounded border",
-            supported && "border-mint/25 text-mint",
+            supported && "border-success/25 text-success",
             partial && "border-warn/25 text-warn",
             !supported && !partial && "border-danger/25 text-danger",
           )}
         >
           <Triangle className="h-3 w-3" />
         </span>
-        <span className="text-[13px] text-fg">{detection.framework}</span>
+        <span className="text-[14px] text-fg">{detection.framework}</span>
         <span
           className={cn(
-            "rounded border px-1.5 py-px font-mono text-[9px] uppercase tracking-[0.12em]",
-            supported && "border-mint/25 bg-mint/10 text-mint",
+            "rounded border px-1.5 py-px text-[13px]",
+            supported && "border-success/25 bg-success/10 text-success",
             partial && "border-warn/25 bg-warn/10 text-warn",
             !supported &&
               !partial &&
@@ -210,19 +210,19 @@ function DetectionPanel({
         >
           {supported ? "supported" : partial ? "warnings" : "unsupported"}
         </span>
-        <span className="ml-auto font-mono text-[10px] text-faint">
+        <span className="ml-auto font-mono text-[11px] text-faint">
           detected automatically
         </span>
       </div>
 
       {detection.notes ? (
-        <p className="mt-2 text-[11.5px] leading-relaxed text-dim">
+        <p className="mt-2 text-[12px] leading-relaxed text-dim">
           {detection.notes}
         </p>
       ) : null}
 
       {supported || partial ? (
-        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[10.5px] text-faint">
+        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[12px] text-faint">
           {detection.installCommand ? (
             <span>install: {detection.installCommand}</span>
           ) : null}
@@ -246,11 +246,11 @@ function SummaryRow({
   value: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-6 border-b border-white/[0.06] py-2.5 last:border-b-0">
-      <span className="shrink-0 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+    <div className="flex items-start justify-between gap-6 border-b border-line/[0.06] py-2.5 last:border-b-0">
+      <span className="shrink-0 text-[13px] text-faint">
         {label}
       </span>
-      <span className="min-w-0 break-words text-right font-mono text-[11.5px] text-dim">
+      <span className="min-w-0 break-words text-right font-mono text-[12px] text-dim">
         {value}
       </span>
     </div>
@@ -627,20 +627,20 @@ function LaunchBody() {
   if (result) {
     return (
       <div className="w-full py-6">
-        <div className="overflow-hidden rounded-xl border border-white/[0.09] bg-panel">
-          <div className="border-b border-white/[0.07] px-6 py-8 text-center">
+        <div className="overflow-hidden rounded-xl border border-line/[0.09] bg-panel">
+          <div className="border-b border-line/[0.07] px-6 py-8 text-center">
             <span className="mx-auto grid h-11 w-11 place-items-center rounded-full border border-accent/30 bg-accent/[0.08]">
               <Check className="h-5 w-5 text-accent" />
             </span>
             <h1 className="mt-5 text-[20px] font-medium tracking-[-0.02em]">
               Deployment queued
             </h1>
-            <p className="mx-auto mt-2 max-w-[38ch] text-[13px] leading-relaxed text-faint">
+            <p className="mx-auto mt-2 max-w-[38ch] text-[14px] leading-relaxed text-faint">
               The build task is starting. Open the project to follow the log
               stream line by line.
             </p>
             {result.url ? (
-              <span className="mt-5 inline-flex items-center gap-2 rounded-lg border border-white/[0.1] bg-black/40 px-3 py-2 font-mono text-[11.5px] text-dim hover:text-fg">
+              <span className="mt-5 inline-flex items-center gap-2 rounded-lg border border-line/[0.1] bg-ink px-3 py-2 font-mono text-[12px] text-dim hover:text-fg">
                 <Globe2 className="h-3 w-3 text-faint" />
                 {result.url.replace(/^https?:\/\//, "")}
               </span>
@@ -678,7 +678,7 @@ function LaunchBody() {
     <div className="w-full">
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-1.5 text-[12px] text-faint transition-colors hover:text-fg"
+        className="inline-flex items-center gap-1.5 text-[13px] text-faint transition-colors hover:text-fg"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Projects
@@ -686,10 +686,10 @@ function LaunchBody() {
 
       <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-[26px] font-medium leading-tight tracking-[-0.03em]">
+          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.035em]">
             New deployment
           </h1>
-          <p className="mt-1 text-[13px] text-faint">
+          <p className="mt-1 text-[14px] text-faint">
             {step === 0
               ? "Choose the repository, branch and folder that should be built."
               : step === 1
@@ -705,7 +705,7 @@ function LaunchBody() {
         />
       </div>
 
-      <div className="mt-6 overflow-hidden rounded-xl border border-white/[0.09] bg-panel">
+      <div className="mt-6 rounded-xl border border-line/[0.09] bg-panel">
         <div className="p-5 sm:p-6">
           {step === 0 ? (
             <div className="space-y-5">
@@ -731,8 +731,8 @@ function LaunchBody() {
                 ]}
               />
 
-              <div className="flex flex-col gap-3 rounded-lg border border-white/[0.09] p-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="text-[12px] leading-5 text-dim">
+              <div className="flex flex-col gap-3 rounded-lg border border-line/[0.09] p-4 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[13px] leading-5 text-dim">
                   Sign-in reads your identity and email. Connect only the repositories you want DeployDock to deploy.
                 </p>
                 {signInRequired ? (
@@ -787,7 +787,7 @@ function LaunchBody() {
                     onChange={(event) => setManualUrl(event.target.value)}
                     placeholder="https://github.com/owner/repo"
                     inputMode="url"
-                    className="font-mono text-[12.5px]"
+                    className="font-mono text-[13px]"
                   />
                 </Field>
               )}
@@ -816,17 +816,17 @@ function LaunchBody() {
                       onChange={(event) => selectBranch(event.target.value)}
                       placeholder="main"
                       disabled={!repoRef}
-                      className="font-mono text-[12.5px]"
+                      className="font-mono text-[13px]"
                     />
                   )}
                 </Field>
 
                 <div className="space-y-2">
                   <div className="flex min-w-0 items-baseline justify-between gap-3">
-                    <span className="shrink-0 text-[13px] font-medium text-fg/90">
+                    <span className="shrink-0 text-[14px] font-medium text-fg/90">
                       Folder
                     </span>
-                    <span title={sourceDir || "repository root"} className="truncate font-mono text-[10px] text-faint">
+                    <span title={sourceDir || "repository root"} className="truncate font-mono text-[11px] text-faint">
                       {sourceDir ? sourceDir : "repository root"}
                     </span>
                   </div>
@@ -843,7 +843,7 @@ function LaunchBody() {
               </div>
 
               {invalidPath ? (
-                <p role="alert" className="text-[12px] text-danger">
+                <p role="alert" className="text-[13px] text-danger">
                   Use a relative folder path inside the repository, without ..
                   or backslashes.
                 </p>
@@ -856,7 +856,7 @@ function LaunchBody() {
               />
 
               {unsupported ? (
-                <p className="flex items-start gap-2 text-[12px] leading-relaxed text-danger">
+                <p className="flex items-start gap-2 text-[13px] leading-relaxed text-danger">
                   <CircleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
                   This framework needs a different target. Choose another
                   folder, or configure a static export on the next step.
@@ -884,8 +884,8 @@ function LaunchBody() {
                   name && slugPattern.test(name) ? (
                     <span
                       className={cn(
-                        "flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.1em]",
-                        nameState === "available" && "text-mint",
+                        "flex items-center gap-1.5 text-[13px]",
+                        nameState === "available" && "text-success",
                         nameState === "taken" && "text-danger",
                         nameState === "checking" && "text-faint",
                         nameState === "invalid" && "text-danger",
@@ -940,7 +940,7 @@ function LaunchBody() {
                   onChange={(event) =>
                     setTarget(event.target.value as typeof target)
                   }
-                  className="h-10 w-full rounded-lg border border-white/[0.09] bg-panel px-3 text-[13px] text-fg"
+                  className="h-10 w-full rounded-lg border border-line/[0.16] bg-ink px-3 text-[14px] text-fg"
                 >
                   <option value="auto">Automatic</option>
                   <option value="nextjs-web">
@@ -951,9 +951,9 @@ function LaunchBody() {
                 </select>
               </Field>
 
-              <label className="flex items-start gap-3 rounded-lg border border-white/[0.09] p-4 text-[13px] text-dim">
+              <label className="flex items-start gap-3 rounded-lg border border-line/[0.09] p-4 text-[14px] text-dim">
                 <input type="checkbox" checked={autoDeploy && detection?.autoDeployAvailable !== false} disabled={detection?.autoDeployAvailable === false} onChange={event => setAutoDeploy(event.target.checked)} className="mt-0.5 accent-accent" />
-                <span>Deploy pushes to this branch automatically.<span className="mt-1 block text-[12px] text-faint">Changes in this folder, shared packages and root lockfiles trigger a build. Failed builds keep the last working site live.</span></span>
+                <span>Deploy pushes to this branch automatically.<span className="mt-1 block text-[13px] text-faint">Changes in this folder, shared packages and root lockfiles trigger a build. Failed builds keep the last working site live.</span></span>
               </label>
               {autoDeploy && detection?.autoDeployAvailable !== false ? (
                 <Field label="Additional watched paths" htmlFor="watch-paths" hint="Optional repository paths, separated by commas. Shared packages and root lockfiles are already included.">
@@ -961,16 +961,16 @@ function LaunchBody() {
                 </Field>
               ) : null}
               {unsupported ? (
-                <p role="alert" className="text-[12px] text-warn">
+                <p role="alert" className="text-[13px] text-warn">
                   This framework needs a static export. Choose the static target
                   and its export command, or go back and select another app.
                 </p>
               ) : null}
-              <div className="rounded-lg border border-white/[0.08]">
-                <div className="flex items-center justify-between gap-3 border-b border-white/[0.07] px-3.5 py-2.5">
+              <div className="rounded-lg border border-line/[0.08]">
+                <div className="flex items-center justify-between gap-3 border-b border-line/[0.07] px-3.5 py-2.5">
                   <div>
-                    <p className="text-[12.5px] text-fg">Build settings</p>
-                    <p className="mt-0.5 text-[11px] text-faint">
+                    <p className="text-[13px] text-fg">Build settings</p>
+                    <p className="mt-0.5 text-[12px] text-faint">
                       {detection && detection.supported !== "NO"
                         ? "Filled from the detected framework."
                         : "No framework detected. Set these yourself."}
@@ -985,7 +985,7 @@ function LaunchBody() {
                         setStartCommand(detection.startCommand ?? "");
                         setOutputDir(detection.outputDir ?? "");
                       }}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded border border-white/[0.1] px-2 py-1 font-mono text-[10px] text-faint hover:text-fg"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded border border-line/[0.1] px-2 py-1 font-mono text-[11px] text-faint hover:text-fg"
                     >
                       <RotateCcw className="h-2.5 w-2.5" />
                       reset
@@ -1002,7 +1002,7 @@ function LaunchBody() {
                         setInstallCommand(event.target.value)
                       }
                       placeholder="npm install"
-                      className="font-mono text-[12px]"
+                      className="font-mono text-[13px]"
                     />
                   </Field>
                   <Field label="Build command" htmlFor="build">
@@ -1011,7 +1011,7 @@ function LaunchBody() {
                       value={buildCommand}
                       onChange={(event) => setBuildCommand(event.target.value)}
                       placeholder="npm run build"
-                      className="font-mono text-[12px]"
+                      className="font-mono text-[13px]"
                     />
                   </Field>
                   <Field label="Output directory" htmlFor="output">
@@ -1025,33 +1025,33 @@ function LaunchBody() {
                           ? "Managed Next.js standalone build"
                           : "Optional for Node servers; dist for static builds"
                       }
-                      className="font-mono text-[12px]"
+                      className="font-mono text-[13px]"
                     />
                   </Field>
                   <Field label="Node start command" htmlFor="start" hint="For Node server apps. Next.js starts automatically; static sites need no server.">
-                    <Input id="start" value={startCommand} onChange={event => setStartCommand(event.target.value)} placeholder="node dist/server.js" className="font-mono text-[12px]" />
+                    <Input id="start" value={startCommand} onChange={event => setStartCommand(event.target.value)} placeholder="node dist/server.js" className="font-mono text-[13px]" />
                   </Field>
                   <Field label="Source folder" htmlFor="source-summary">
                     <Input
                       id="source-summary"
                       value={sourceDir || "/"}
                       readOnly
-                      className="font-mono text-[12px] text-dim"
+                      className="font-mono text-[13px] text-dim"
                     />
                   </Field>
                 </div>
               </div>
 
-              <div className="rounded-lg border border-white/[0.08]">
+              <div className="rounded-lg border border-line/[0.08]">
                 <button
                   type="button"
                   onClick={() => setAdvanced((state) => !state)}
                   aria-expanded={advanced}
                   className="flex w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left"
                 >
-                  <span className="text-[12.5px] text-fg">
+                  <span className="text-[13px] text-fg">
                     Environment variables
-                    <span className="ml-2 font-mono text-[10px] text-faint">
+                    <span className="ml-2 font-mono text-[11px] text-faint">
                       {envVars.length}
                     </span>
                   </span>
@@ -1064,9 +1064,9 @@ function LaunchBody() {
                 </button>
 
                 {advanced ? (
-                  <div className="space-y-2 border-t border-white/[0.07] p-3.5">
+                  <div className="space-y-2 border-t border-line/[0.07] p-3.5">
                     {envVars.length === 0 ? (
-                      <p className="py-1 text-[11.5px] text-faint">
+                      <p className="py-1 text-[12px] text-faint">
                         Nothing set. Add values needed by the build or the
                         supported server runtime.
                       </p>
@@ -1085,7 +1085,7 @@ function LaunchBody() {
                             }}
                             placeholder="NEXT_PUBLIC_API_URL"
                             aria-label={`Variable ${index + 1} name`}
-                            className="font-mono text-[12px]"
+                            className="font-mono text-[13px]"
                           />
                           <Input
                             value={item.value}
@@ -1101,7 +1101,7 @@ function LaunchBody() {
                             }}
                             placeholder="value"
                             aria-label={`Variable ${index + 1} value`}
-                            className="font-mono text-[12px]"
+                            className="font-mono text-[13px]"
                           />
                           <button
                             type="button"
@@ -1113,7 +1113,7 @@ function LaunchBody() {
                               )
                             }
                             aria-label={`Remove variable ${index + 1}`}
-                            className="grid h-10 w-9 shrink-0 place-items-center rounded-lg border border-white/[0.09] text-faint transition-colors hover:border-danger/30 hover:text-danger"
+                            className="grid h-10 w-9 shrink-0 place-items-center rounded-lg border border-line/[0.09] text-faint transition-colors hover:border-danger/30 hover:text-danger"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1126,7 +1126,7 @@ function LaunchBody() {
                         setAdvanced(true);
                         setEnvVars([...envVars, { key: "", value: "" }]);
                       }}
-                      className="inline-flex items-center gap-1.5 rounded border border-white/[0.1] px-2 py-1 text-[11px] text-dim transition-colors hover:border-white/25 hover:text-fg"
+                      className="inline-flex items-center gap-1.5 rounded border border-line/[0.1] px-2 py-1 text-[12px] text-dim transition-colors hover:border-line/25 hover:text-fg"
                     >
                       <Plus className="h-3 w-3" />
                       Add variable
@@ -1134,14 +1134,14 @@ function LaunchBody() {
                     {envVars.length ? (
                       <button
                         type="button"
-                        className="ml-3 text-[12px] text-dim underline"
+                        className="ml-3 text-[13px] text-dim underline"
                         onClick={() => setShowEnvValues((value) => !value)}
                       >
                         {showEnvValues ? "Hide values" : "Show values"}
                       </button>
                     ) : null}
                     {envError ? (
-                      <p role="alert" className="text-[12px] text-danger">
+                      <p role="alert" className="text-[13px] text-danger">
                         {envError}
                       </p>
                     ) : null}
@@ -1164,7 +1164,7 @@ function LaunchBody() {
                 <Pill>{mode === "mine" ? "github repo" : "public url"}</Pill>
               </div>
 
-              <div className="rounded-lg border border-white/[0.08] px-3.5 py-1">
+              <div className="rounded-lg border border-line/[0.08] px-3.5 py-1">
                 <SummaryRow label="Repository" value={repoRef?.fullName} />
                 <SummaryRow label="Branch" value={branch} />
                 <SummaryRow
@@ -1196,7 +1196,7 @@ function LaunchBody() {
                 />
               </div>
 
-              <p className="text-[12px] leading-relaxed text-faint">
+              <p className="text-[13px] leading-relaxed text-faint">
                 Deploying creates a build task immediately. The previous
                 deployment keeps serving until this one succeeds. Nothing is
                 overwritten on a failure.
@@ -1205,7 +1205,7 @@ function LaunchBody() {
               {submitError ? (
                 <p
                   role="alert"
-                  className="rounded-md border border-danger/25 bg-danger/[0.07] px-3 py-2 text-[12px] text-danger"
+                  className="rounded-md border border-danger/25 bg-danger/[0.07] px-3 py-2 text-[13px] text-danger"
                 >
                   {submitError}
                 </p>
@@ -1214,19 +1214,19 @@ function LaunchBody() {
           ) : null}
         </div>
 
-        <div className="flex items-center justify-between gap-3 border-t border-white/[0.07] bg-black/20 px-5 py-3.5 sm:px-6">
+        <div className="flex items-center justify-between gap-3 border-t border-line/[0.07] px-5 py-3.5 sm:px-6">
           <button
             type="button"
             onClick={() => setStep((current) => Math.max(0, current - 1))}
             disabled={step === 0 || deploying}
-            className="inline-flex items-center gap-1.5 text-[12px] text-faint transition-colors hover:text-fg disabled:opacity-40"
+            className="inline-flex items-center gap-1.5 text-[13px] text-faint transition-colors hover:text-fg disabled:opacity-40"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Back
           </button>
 
           <div className="flex items-center gap-2">
-            <span className="hidden font-mono text-[10px] uppercase tracking-[0.12em] text-faint sm:block">
+            <span className="hidden text-[13px] text-faint sm:block">
               step {step + 1} / {steps.length}
             </span>
             {step < 2 ? (

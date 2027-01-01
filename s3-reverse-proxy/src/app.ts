@@ -47,7 +47,7 @@ const missing = (error: any) => ['NoSuchKey', 'NotFound'].includes(error.name)
 function refuse(req: Request, res: Response, status: number, title: string, message: string) {
     res.status(status).setHeader('Cache-Control', 'no-store')
     if (!(req.headers.accept || '').includes('text/html')) return res.type('text/plain').send(message)
-    return res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;background:#080808;color:#f5f5f5;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh"><main style="padding:32px;max-width:480px"><p style="color:#ff8a3d;font:12px ui-monospace,monospace;margin:0">${status}</p><h1 style="font-size:24px;margin:8px 0">${title}</h1><p style="color:#a3a3a3;margin:0">${message}</p></main></body></html>`)
+    return res.type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><body style="margin:0;background:#fff;color:#0a0a0a;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;min-height:100vh"><main style="padding:32px;max-width:480px"><p style="color:#be3e0c;font:12px ui-monospace,monospace;margin:0">${status}</p><h1 style="font-size:24px;margin:8px 0">${title}</h1><p style="color:#4a4a4a;margin:0">${message}</p></main></body></html>`)
 }
 
 export function createApp(deps: ProxyDependencies) {

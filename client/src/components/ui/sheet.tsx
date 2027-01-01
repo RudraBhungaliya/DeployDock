@@ -58,7 +58,7 @@ export function Sheet({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={onClose}
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm"
           />
           <motion.div
             ref={root}
@@ -69,14 +69,14 @@ export function Sheet({
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", stiffness: 320, damping: 34 }}
-            className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-white/10 bg-panel p-5 pb-8"
+            className="absolute inset-x-0 bottom-0 rounded-t-2xl border-t border-line/10 bg-panel p-5 pb-8"
           >
             <div className="mb-4 flex items-center justify-between">
               <span className="label-mono">{title}</span>
               <button
                 onClick={onClose}
                 aria-label="Close"
-                className="grid h-8 w-8 place-items-center rounded-md border border-white/10 text-dim hover:text-fg"
+                className="grid h-8 w-8 place-items-center rounded-md border border-line/10 text-dim hover:text-fg"
               >
                 <X className="h-4 w-4" />
               </button>

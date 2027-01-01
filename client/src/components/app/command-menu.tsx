@@ -75,11 +75,11 @@ export function CommandMenu({ projects }: { projects: Project[] }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="group flex h-9 w-full items-center gap-2 rounded-lg border border-white/[0.09] bg-white/[0.02] px-3 text-left text-[13px] text-faint transition-colors hover:border-white/[0.16] hover:text-dim sm:w-56"
+        className="group flex h-10 w-full min-w-0 items-center gap-2 rounded-lg border border-line/[0.16] bg-ink px-3 text-left text-[14px] text-faint transition-colors hover:border-line/30 hover:text-dim sm:w-56"
       >
-        <Search className="h-3.5 w-3.5" />
+        <Search className="h-3.5 w-3.5 shrink-0" />
         <span className="flex-1 truncate">Search projects</span>
-        <kbd className="rounded border border-white/[0.1] px-1.5 py-0.5 font-mono text-[10px] text-faint">
+        <kbd className="hidden rounded border sm:block border-line/[0.1] px-1.5 py-0.5 font-mono text-[11px] text-faint">
           ⌘K
         </kbd>
       </button>
@@ -93,7 +93,7 @@ export function CommandMenu({ projects }: { projects: Project[] }) {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setOpen(false)}
-              className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+              className="absolute inset-0 bg-black/50 backdrop-blur-sm"
             />
             <motion.div
               ref={dialogRef}
@@ -104,7 +104,7 @@ export function CommandMenu({ projects }: { projects: Project[] }) {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.99 }}
               transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-              className="relative w-full max-w-[520px] overflow-hidden rounded-xl border border-white/[0.1] bg-raised shadow-lift"
+              className="relative w-full max-w-[520px] overflow-hidden rounded-xl border border-line/[0.1] bg-raised shadow-lift"
               onKeyDown={(event) => {
                 if (event.key === "ArrowDown") {
                   event.preventDefault();
@@ -118,7 +118,7 @@ export function CommandMenu({ projects }: { projects: Project[] }) {
                 }
               }}
             >
-              <div className="flex items-center gap-2.5 border-b border-white/[0.07] px-4">
+              <div className="flex items-center gap-2.5 border-b border-line/[0.07] px-4">
                 <Search className="h-4 w-4 shrink-0 text-faint" />
                 <input
                   ref={inputRef}
@@ -131,7 +131,7 @@ export function CommandMenu({ projects }: { projects: Project[] }) {
                   aria-label="Search projects"
                   className="h-12 w-full bg-transparent text-sm text-fg placeholder:text-faint focus:outline-none"
                 />
-                <kbd className="shrink-0 rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-faint">
+                <kbd className="shrink-0 rounded border border-line/10 px-1.5 py-0.5 font-mono text-[11px] text-faint">
                   esc
                 </kbd>
               </div>
@@ -146,20 +146,20 @@ export function CommandMenu({ projects }: { projects: Project[] }) {
                     className={cn(
                       "flex w-full items-center gap-3 rounded-md px-2.5 py-2.5 text-left transition-colors",
                       index === active
-                        ? "bg-white/[0.06]"
-                        : "hover:bg-white/[0.03]",
+                        ? "bg-line/[0.06]"
+                        : "hover:bg-line/[0.03]",
                     )}
                   >
                     {action.id === "new" ? (
                       <Plus className="h-3.5 w-3.5 text-accent" />
                     ) : (
-                      <span className="h-1.5 w-1.5 rounded-full bg-white/25" />
+                      <span className="h-1.5 w-1.5 rounded-full bg-line/25" />
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13px] text-fg">
+                      <span className="block truncate text-[14px] text-fg">
                         {action.label}
                       </span>
-                      <span className="block truncate font-mono text-[10px] text-faint">
+                      <span className="block truncate font-mono text-[11px] text-faint">
                         {action.hint}
                       </span>
                     </span>
@@ -170,7 +170,7 @@ export function CommandMenu({ projects }: { projects: Project[] }) {
                 ))}
               </div>
 
-              <div className="flex items-center justify-between border-t border-white/[0.07] px-4 py-2.5 font-mono text-[10px] uppercase tracking-[0.12em] text-faint">
+              <div className="flex items-center justify-between border-t border-line/[0.07] px-4 py-2.5 text-[13px] text-faint">
                 <span className="flex items-center gap-2">
                   <CornerDownLeft className="h-3 w-3" /> open
                 </span>

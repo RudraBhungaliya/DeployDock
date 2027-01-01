@@ -12,7 +12,7 @@ export default function RegisterPage() {
           Already have a workspace?{" "}
           <Link
             href="/login"
-            className="text-fg underline decoration-white/25 underline-offset-4 hover:decoration-fg"
+            className="text-fg underline decoration-line/25 underline-offset-4 hover:decoration-fg"
           >
             Sign in
           </Link>
@@ -21,7 +21,7 @@ export default function RegisterPage() {
     >
       <div className="space-y-5">
         <GitHubButton label="Get started with GitHub" />
-        <p className="text-center text-[12px] leading-relaxed text-faint">
+        <p className="text-center text-[13px] leading-relaxed text-faint">
           Your profile comes from GitHub. You don’t need to enter a username,
           email, or password here.
         </p>

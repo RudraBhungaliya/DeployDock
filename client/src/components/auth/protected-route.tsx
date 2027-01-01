@@ -23,8 +23,8 @@ export default function ProtectedRoute({
   if (loading || !user) {
     return (
       <div className="grid min-h-screen place-items-center bg-ink">
-        <div className="flex items-center gap-3 text-[13px] text-faint">
-          <span className="h-4 w-4 animate-spin rounded-full border border-white/25 border-t-transparent" />
+        <div className="flex items-center gap-3 text-[14px] text-faint">
+          <span className="h-4 w-4 animate-spin rounded-full border border-line/25 border-t-transparent" />
           Loading workspace
         </div>
       </div>

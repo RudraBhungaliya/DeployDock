@@ -38,15 +38,15 @@ export default function AuthCallbackPage() {
 
   return (
     <div className="grid min-h-screen place-items-center bg-ink px-6">
-      <div className="w-full max-w-sm rounded-xl border border-white/[0.08] bg-panel p-8 text-center">
+      <div className="w-full max-w-sm rounded-xl border border-line/[0.08] bg-panel p-8 text-center">
         <div className="flex justify-center">
           <Logo href="/" showBeta={false} />
         </div>
-        <div className="mt-8 flex items-center justify-center gap-3 text-[13px] text-dim">
-          <span className="h-4 w-4 animate-spin rounded-full border border-white/25 border-t-transparent" />
+        <div className="mt-8 flex items-center justify-center gap-3 text-[14px] text-dim">
+          <span className="h-4 w-4 animate-spin rounded-full border border-line/25 border-t-transparent" />
           {message}
         </div>
-        <p className="mt-6 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+        <p className="mt-6 text-[13px] text-faint">
           GitHub OAuth
         </p>
       </div>

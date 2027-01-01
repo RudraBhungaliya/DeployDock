@@ -10,7 +10,7 @@ export default function ErrorPage({ error, reset }: { error: Error & { digest?: 
     <main className="grid min-h-screen place-items-center px-6">
       <div className="max-w-sm text-center">
         <h1 className="text-[22px] font-medium">This page stopped working</h1>
-        <p className="mt-2 text-[13px] leading-relaxed text-dim">
+        <p className="mt-2 text-[14px] leading-relaxed text-dim">
           Your deployments are not affected. Try again, or return to your projects.
         </p>
         <div className="mt-6 flex justify-center gap-2">

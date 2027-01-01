@@ -39,8 +39,8 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#080808",
-  colorScheme: "dark",
+  themeColor: "#ffffff",
+  colorScheme: "light",
 };
 
 export default function RootLayout({
@@ -57,7 +57,7 @@ export default function RootLayout({
         {UI_PREVIEW ? (
           <aside
             aria-label="Local preview mode"
-            className="fixed inset-x-3 bottom-3 z-[100] mx-auto w-fit max-w-[calc(100%-24px)] rounded-lg border border-accent/30 bg-ink/95 px-3 py-2 text-center text-[11px] text-accent shadow-lg"
+            className="fixed inset-x-3 bottom-3 z-[100] mx-auto w-fit max-w-[calc(100%-24px)] rounded-lg border border-accent/30 bg-ink/95 px-3 py-2 text-center text-[12px] text-accent shadow-lg"
           >
             Local UI preview · Sample data · No AWS deployments
           </aside>

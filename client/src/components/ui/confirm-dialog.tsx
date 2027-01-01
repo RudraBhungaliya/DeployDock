@@ -59,19 +59,19 @@ export function ConfirmDialog({
 
   return createPortal(
     <div className="fixed inset-0 z-[80] grid place-items-center overflow-y-auto p-4">
-      <div aria-hidden className="fixed inset-0 bg-black/70 backdrop-blur-sm" onClick={() => !busy && onClose()} />
+      <div aria-hidden className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => !busy && onClose()} />
       <div
         ref={root}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="relative w-full max-w-[440px] rounded-xl border border-white/[0.1] bg-raised p-5 shadow-lift"
+        className="relative w-full max-w-[440px] rounded-xl border border-line/[0.1] bg-raised p-5 shadow-lift"
       >
         <form onSubmit={(event) => void submit(event)}>
           <h2 id={titleId} className="text-[16px] font-medium">{title}</h2>
-          <div className="mt-2 space-y-2 text-[13px] leading-relaxed text-dim">{children}</div>
+          <div className="mt-2 space-y-2 text-[14px] leading-relaxed text-dim">{children}</div>
           {phrase ? (
-            <label className="mt-4 block text-[12px] text-dim">
+            <label className="mt-4 block text-[13px] text-dim">
               Type <span className="font-mono text-fg">{phrase}</span> to confirm
               <Input
                 value={typed}
@@ -79,11 +79,11 @@ export function ConfirmDialog({
                 autoComplete="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                className="mt-2 font-mono text-[12.5px]"
+                className="mt-2 font-mono text-[13px]"
               />
             </label>
           ) : null}
-          {error ? <p role="alert" className="mt-3 text-[12px] text-danger">{error}</p> : null}
+          {error ? <p role="alert" className="mt-3 text-[13px] text-danger">{error}</p> : null}
           <div className="mt-5 flex justify-end gap-2">
             <Button type="button" variant="ghost" size="sm" onClick={onClose} disabled={busy}>
               Keep as is

@@ -1,6 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
-  <g fill="#ff8a3d">
-    <path d="M8 36V12a4 4 0 0 1 4-4h8v16L8 36Z" />
-    <path d="m6 40 21-21-6-2 19-8-4 19-4-6-13 13h24l-5 5H6Z" />
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="113 76 460 460">
+  <defs>
+    <linearGradient id="a" gradientUnits="userSpaceOnUse" x1="324" y1="124" x2="524" y2="324">
+      <stop offset=".5" stop-color="#f17a30"/>
+      <stop offset=".5" stop-color="#ee622a"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#a)" fill-rule="evenodd" d="M556 85C470 80 385 125 326 206L445 324C520 265 565 180 556 85ZM337 217C375 160 425 118 488 104C430 130 383 172 348 228ZM508 183A43 43 0 1 0 422 183A43 43 0 1 0 508 183ZM495 183A30 30 0 1 1 435 183A30 30 0 1 1 495 183Z"/>
+  <path fill="url(#a)" fill-rule="evenodd" d="M306 245C291 285 286 325 292 363C335 367 372 360 407 345ZM317 256C307 280 303 302 304 325C309 302 316 283 327 266Z"/>
+  <path fill="#ee622a" d="M287 158H332C307 190 287 226 276 264H182ZM392 376C430 362 467 340 497 310V364L392 470ZM129 316H199V349H162V495H307V458H340V528H129ZM202 391L251.6 330.6A9 9 0 1 1 264.4 343.4L204 394ZM194 463L253.6 391.6A9 9 0 1 1 266.4 404.4L196 466ZM266 452L315.6 390.6A9 9 0 1 1 328.4 403.4L268 455Z"/>
 </svg>

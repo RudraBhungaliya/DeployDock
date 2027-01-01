@@ -123,14 +123,14 @@ export function Select({
           }
         }}
         className={cn(
-          "flex h-10 w-full items-center justify-between gap-3 rounded-lg border bg-white/[0.03] px-3 text-left text-sm transition-colors duration-200 hover:border-white/[0.16] disabled:cursor-not-allowed disabled:opacity-50",
-          invalid ? "border-danger/60" : "border-white/[0.09]",
-          open && "border-white/25 bg-white/[0.05]"
+          "flex h-10 w-full items-center justify-between gap-3 rounded-lg border bg-ink px-3 text-left text-sm transition-colors duration-200 hover:border-line/30 disabled:cursor-not-allowed disabled:opacity-50",
+          invalid ? "border-danger/60" : "border-line/[0.16]",
+          open && "border-accent"
         )}
       >
         <span className="flex min-w-0 items-center gap-2.5">
           {loading ? (
-            <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border border-white/30 border-t-transparent" />
+            <span className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border border-line/30 border-t-transparent" />
           ) : selected?.icon ? (
             <span className="shrink-0 text-dim">{selected.icon}</span>
           ) : null}
@@ -140,7 +140,7 @@ export function Select({
         </span>
         <span className="flex shrink-0 items-center gap-2">
           {selected?.meta ? (
-            <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-faint">
+            <span className="text-[13px] text-faint">
               {selected.meta}
             </span>
           ) : null}
@@ -157,11 +157,11 @@ export function Select({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -4, scale: 0.99 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 overflow-hidden rounded-xl border border-white/[0.1] bg-raised shadow-lift"
+            className="absolute left-0 right-0 top-[calc(100%+6px)] z-40 overflow-hidden rounded-xl border border-line/[0.1] bg-raised shadow-lift"
             onKeyDown={onKeyDown}
           >
             {searchable ? (
-              <div className="flex items-center gap-2 border-b border-white/[0.07] px-3">
+              <div className="flex items-center gap-2 border-b border-line/[0.07] px-3">
                 <Search className="h-3.5 w-3.5 shrink-0 text-faint" />
                 <input
                   ref={inputRef}
@@ -172,9 +172,9 @@ export function Select({
                   }}
                   placeholder={searchPlaceholder}
                   aria-label={searchPlaceholder}
-                  className="h-10 w-full bg-transparent text-[13px] text-fg placeholder:text-faint focus:outline-none"
+                  className="h-10 w-full bg-transparent text-[14px] text-fg placeholder:text-faint focus:outline-none"
                 />
-                <kbd className="hidden shrink-0 rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] text-faint sm:block">
+                <kbd className="hidden shrink-0 rounded border border-line/10 px-1.5 py-0.5 font-mono text-[11px] text-faint sm:block">
                   esc
                 </kbd>
               </div>
@@ -182,7 +182,7 @@ export function Select({
 
             <div ref={listRef} role="listbox" aria-label={placeholder} className="max-h-64 overflow-y-auto p-1.5">
               {filtered.length === 0 ? (
-                <p className="px-3 py-6 text-center text-[13px] text-faint">{emptyLabel}</p>
+                <p className="px-3 py-6 text-center text-[14px] text-faint">{emptyLabel}</p>
               ) : (
                 filtered.map((option, index) => {
                   const isSelected = option.value === value;
@@ -196,8 +196,8 @@ export function Select({
                       onMouseEnter={() => setActive(index)}
                       onClick={() => commit(option)}
                       className={cn(
-                        "flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-[13px] transition-colors",
-                        index === active ? "bg-white/[0.06] text-fg" : "text-dim",
+                        "flex w-full items-center justify-between gap-3 rounded-md px-2.5 py-2 text-left text-[14px] transition-colors",
+                        index === active ? "bg-line/[0.06] text-fg" : "text-dim",
                         isSelected && "text-fg"
                       )}
                     >
@@ -206,13 +206,13 @@ export function Select({
                         <span className="min-w-0">
                           <span className="block truncate">{option.label}</span>
                           {option.hint ? (
-                            <span className="block truncate text-[11px] text-faint">{option.hint}</span>
+                            <span className="block truncate text-[12px] text-faint">{option.hint}</span>
                           ) : null}
                         </span>
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         {option.meta ? (
-                          <span className="rounded border border-white/10 px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-wide text-faint">
+                          <span className="rounded border border-line/10 px-1.5 py-0.5 text-[13px] text-faint">
                             {option.meta}
                           </span>
                         ) : null}
@@ -224,7 +224,7 @@ export function Select({
               )}
             </div>
 
-            {footer ? <div className="border-t border-white/[0.07] p-1.5">{footer}</div> : null}
+            {footer ? <div className="border-t border-line/[0.07] p-1.5">{footer}</div> : null}
           </motion.div>
         ) : null}
       </AnimatePresence>

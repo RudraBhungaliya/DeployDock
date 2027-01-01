@@ -253,11 +253,11 @@ function ProjectBody() {
   if (loading) {
     return (
       <div className="space-y-4">
-        <div className="h-8 w-56 animate-pulse rounded bg-white/[0.04]" />
-        <div className="h-4 w-80 animate-pulse rounded bg-white/[0.03]" />
+        <div className="h-8 w-56 animate-pulse rounded bg-line/[0.04]" />
+        <div className="h-4 w-80 animate-pulse rounded bg-line/[0.03]" />
         <div className="mt-6 grid gap-4 lg:grid-cols-[280px_1fr]">
-          <div className="h-72 animate-pulse rounded-xl border border-white/[0.06] bg-panel/40" />
-          <div className="h-72 animate-pulse rounded-xl border border-white/[0.06] bg-panel/40" />
+          <div className="h-72 animate-pulse rounded-xl border border-line/[0.06] bg-panel/40" />
+          <div className="h-72 animate-pulse rounded-xl border border-line/[0.06] bg-panel/40" />
         </div>
       </div>
     );
@@ -286,7 +286,7 @@ function ProjectBody() {
     <div>
       <Link
         href="/dashboard"
-        className="inline-flex items-center gap-1.5 text-[12px] text-faint transition-colors hover:text-fg"
+        className="inline-flex items-center gap-1.5 text-[13px] text-faint transition-colors hover:text-fg"
       >
         <ArrowLeft className="h-3.5 w-3.5" />
         Projects
@@ -295,26 +295,26 @@ function ProjectBody() {
       <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-[26px] font-medium leading-tight tracking-[-0.03em]">
+            <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.035em]">
               {project.name || project.slug}
             </h1>
             {selected ? <StatusBadge status={selected.status} /> : null}
           </div>
 
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[12px] text-faint">
+          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[13px] text-faint">
             {project.currentDeployment ? (
               <a
                 href={projectUrl(project.slug)}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex items-center gap-1.5 font-mono text-[11.5px] text-dim hover:text-fg"
+                className="inline-flex items-center gap-1.5 font-mono text-[12px] text-dim hover:text-fg"
               >
-                <Lock className="h-3 w-3 text-white/30" />
+                <Lock className="h-3 w-3 text-faint" />
                 {project.slug}.{APP_DOMAIN}
                 <ArrowUpRight className="h-3 w-3" />
               </a>
             ) : (
-              <span className="font-mono text-[11.5px] text-faint">
+              <span className="font-mono text-[12px] text-faint">
                 No production deployment yet
               </span>
             )}
@@ -322,13 +322,13 @@ function ProjectBody() {
               href={project.gitUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 font-mono text-[11.5px] hover:text-dim"
+              className="inline-flex items-center gap-1.5 font-mono text-[12px] hover:text-dim"
             >
               <Globe2 className="h-3 w-3" />
               {repoPath(project.gitUrl)}
             </a>
             {project.branch ? (
-              <span className="inline-flex items-center gap-1.5 font-mono text-[11.5px]">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[12px]">
                 <GitBranch className="h-3 w-3" />
                 {project.branch}
               </span>
@@ -362,7 +362,7 @@ function ProjectBody() {
 
       {!project.githubInstallationId ? (
         <div className="mt-5 flex flex-col gap-3 rounded-lg border border-accent/20 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-[12px] leading-5 text-dim">Connect this repository to enable builds and push deployments with access limited to your selected repositories.</p>
+          <p className="text-[13px] leading-5 text-dim">Connect this repository to enable builds and push deployments with access limited to your selected repositories.</p>
           {project.githubSignInRequired ? <GitHubButton label="Update GitHub connection" /> : <Button variant="secondary" size="sm" loading={connecting} onClick={() => {
             setConnecting(true);
             void connectRepositories(project.slug).then(({ url }) => window.location.assign(url)).catch(cause => {
@@ -374,8 +374,8 @@ function ProjectBody() {
       ) : null}
 
       {project.githubInstallationId ? (
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/[0.09] p-4">
-          <p className="text-[12px] text-dim">Automatic deployments: {project.autoDeploy ? `on for ${project.branch || "main"}` : "paused"}</p>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-line/[0.09] p-4">
+          <p className="text-[13px] text-dim">Automatic deployments: {project.autoDeploy ? `on for ${project.branch || "main"}` : "paused"}</p>
           <Button variant="secondary" size="sm" loading={updatingAutomation} onClick={() => {
             setUpdatingAutomation(true);
             void setAutomaticDeploys(project.slug, !project.autoDeploy).then(({ autoDeploy }) => setProject(current => current ? { ...current, autoDeploy } : current)).catch(cause => {
@@ -388,7 +388,7 @@ function ProjectBody() {
       {error || connectionError ? (
         <p
           role="alert"
-          className="mt-5 rounded-lg border border-danger/25 bg-danger/[0.05] p-3 text-[13px] text-danger"
+          className="mt-5 rounded-lg border border-danger/25 bg-danger/[0.05] p-3 text-[14px] text-danger"
         >
           {error || connectionError}
         </p>
@@ -397,8 +397,8 @@ function ProjectBody() {
         <p
           role={selected.status === "CANCELLED" ? "status" : "alert"}
           className={cn(
-            "mt-5 rounded-lg border p-3 text-[13px]",
-            selected.status === "CANCELLED" ? "border-white/[0.1] text-dim" : "border-danger/25 text-danger",
+            "mt-5 rounded-lg border p-3 text-[14px]",
+            selected.status === "CANCELLED" ? "border-line/[0.1] text-dim" : "border-danger/25 text-danger",
           )}
         >
           {selected.failureReason}
@@ -425,12 +425,12 @@ function ProjectBody() {
         ].map((item) => (
           <div
             key={item.label}
-            className="rounded-lg border border-white/[0.07] bg-panel/50 px-3 py-2.5"
+            className="rounded-lg border border-line/[0.07] bg-panel/50 px-3 py-2.5"
           >
-            <p className="font-mono text-[9.5px] uppercase tracking-[0.14em] text-faint">
+            <p className="text-[13px] text-faint">
               {item.label}
             </p>
-            <p className="mt-1 truncate font-mono text-[11.5px] text-dim">
+            <p className="mt-1 truncate font-mono text-[12px] text-dim">
               {item.value}
             </p>
           </div>
@@ -438,18 +438,18 @@ function ProjectBody() {
       </div>
 
       <div className="mt-4 grid items-start gap-4 lg:grid-cols-[270px_minmax(0,1fr)]">
-        <div className="rounded-xl border border-white/[0.08] bg-panel/60">
-          <div className="flex items-center justify-between border-b border-white/[0.07] px-3.5 py-2.5">
-            <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+        <div className="rounded-xl border border-line/[0.08] bg-panel/60">
+          <div className="flex items-center justify-between border-b border-line/[0.07] px-3.5 py-2.5">
+            <span className="text-[13px] text-faint">
               Deployments
             </span>
-            <span className="font-mono text-[10px] text-faint">
+            <span className="font-mono text-[11px] text-faint">
               {deployments.length}{cursor ? "+" : ""}
             </span>
           </div>
 
           {deployments.length === 0 ? (
-            <p className="px-3.5 py-8 text-center text-[12px] text-faint">
+            <p className="px-3.5 py-8 text-center text-[13px] text-faint">
               No builds yet. Redeploy to create the first one.
             </p>
           ) : (
@@ -464,7 +464,7 @@ function ProjectBody() {
                     aria-pressed={isSelected}
                     className={cn(
                       "relative flex w-full items-center justify-between gap-2 rounded-md px-2.5 py-2 text-left transition-colors",
-                      isSelected ? "bg-white/[0.06]" : "hover:bg-white/[0.03]",
+                      isSelected ? "bg-line/[0.06]" : "hover:bg-line/[0.03]",
                     )}
                   >
                     <span
@@ -475,12 +475,12 @@ function ProjectBody() {
                       )}
                     />
                     <span className="min-w-0">
-                      <span className="block truncate text-[12px] text-dim">
+                      <span className="block truncate text-[13px] text-dim">
                         {deployment.commitMessage || `Build #${shortId(deployment._id)}`}
                       </span>
-                      <span className="mt-0.5 block truncate font-mono text-[10px] text-faint">
+                      <span className="mt-0.5 block truncate font-mono text-[11px] text-faint">
                         {deployment.commitHash ? `${deployment.commitHash.slice(0, 7)} · ` : ""}{relativeTime(deployment.createdAt)}
-                        {deployment._id === project.currentDeployment ? <span className="text-mint"> · live</span> : null}
+                        {deployment._id === project.currentDeployment ? <span className="text-success"> · live</span> : null}
                         {deployment.trigger === "preview" ? ` · ${deployment.branch}` : null}
                       </span>
                     </span>
@@ -500,15 +500,15 @@ function ProjectBody() {
           )}
         </div>
 
-        <div className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-white/[0.08] bg-panel/60">
+        <div className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-line/[0.08] bg-panel/60">
           {selected ? (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.07] px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line/[0.07] px-3.5 py-2.5">
                 <div className="flex items-center gap-2.5">
-                  <span className="font-mono text-[11px] text-fg">
+                  <span className="font-mono text-[12px] text-fg">
                     build #{shortId(selected._id)}
                   </span>
-                  <span className="font-mono text-[10px] text-faint">
+                  <span className="font-mono text-[11px] text-faint">
                     {[
                       absoluteTime(selected.createdAt),
                       selected.trigger === "preview" ? `preview of ${selected.branch}` : selected.trigger === "push" ? "from a push" : "started manually",
@@ -543,7 +543,7 @@ function ProjectBody() {
               {logsError ? (
                 <p
                   role="alert"
-                  className="border-b border-warn/20 p-3 text-[12px] text-warn"
+                  className="border-b border-warn/20 p-3 text-[13px] text-warn"
                 >
                   {logsError}{" "}
                   <button
@@ -560,8 +560,8 @@ function ProjectBody() {
               ) : logs ? (
                 <ArchivedLog key={selected._id} text={logs} fileName={`${slug}-${shortId(selected._id)}.log`} />
               ) : logsLoading ? (
-                <div className="flex items-center gap-2.5 p-3.5 font-mono text-[11.5px] text-faint">
-                  <span className="h-3.5 w-3.5 animate-spin rounded-full border border-white/25 border-t-transparent" />
+                <div className="flex items-center gap-2.5 p-3.5 font-mono text-[12px] text-faint">
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border border-line/25 border-t-transparent" />
                   Retrieving the archived log…
                 </div>
               ) : null}
@@ -569,10 +569,10 @@ function ProjectBody() {
           ) : (
             <div className="grid flex-1 place-items-center px-6 text-center">
               <div>
-                <p className="text-[13px] text-dim">
+                <p className="text-[14px] text-dim">
                   Select a deployment to read its output.
                 </p>
-                <p className="mt-1 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+                <p className="mt-1 text-[13px] text-faint">
                   Archived logs replay in full
                 </p>
               </div>

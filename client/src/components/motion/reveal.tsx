@@ -30,10 +30,10 @@ export function Reveal({
   const Comp = motionTags[as];
   return (
     <Comp
-      initial={reduce ? undefined : { opacity: 0, y }}
+      initial={{ opacity: 0, y }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: "-64px" }}
-      transition={{ duration: 0.6, delay, ease: easing }}
+      transition={reduce ? { duration: 0 } : { duration: 0.6, delay, ease: easing }}
       className={className}
     >
       {children}
@@ -82,7 +82,7 @@ export function MaskedHeading({
   );
 }
 
-/** Pointer-following sheen. Neutral by design: lightens, never tints. */
+/** Pointer-following orange glow. */
 export function Spotlight({
   children,
   className,
@@ -109,7 +109,7 @@ export function Spotlight({
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{
-          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 0%), rgba(255,255,255,0.055), transparent 65%)`,
+          background: `radial-gradient(${radius}px circle at var(--mx, 50%) var(--my, 0%), rgb(var(--accent) / 0.08), transparent 65%)`,
         }}
       />
       {children}

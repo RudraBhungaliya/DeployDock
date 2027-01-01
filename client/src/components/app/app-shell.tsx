@@ -33,10 +33,10 @@ function NavLink({
       href={href}
       onClick={onNavigate}
       className={cn(
-        "group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] transition-colors duration-200",
+        "group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[14px] transition-colors duration-200",
         active
-          ? "bg-white/[0.05] text-fg"
-          : "text-dim hover:bg-white/[0.03] hover:text-fg",
+          ? "bg-line/[0.06] font-medium text-fg"
+          : "text-dim hover:bg-line/[0.03] hover:text-fg",
       )}
     >
       <span
@@ -63,15 +63,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const account = (
     <div className="space-y-3">
-      <div className="flex items-center gap-2.5 rounded-md border border-white/[0.07] bg-white/[0.02] p-2">
-        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.05] font-mono text-[11px] text-fg">
+      <div className="flex items-center gap-2.5 rounded-md border border-line/[0.07] bg-line/[0.02] p-2">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-line/10 bg-line/[0.05] font-mono text-[12px] text-fg">
           {initial}
         </span>
         <span className="min-w-0">
-          <span className="block truncate text-[12px] text-fg">
+          <span className="block truncate text-[13px] text-fg">
             {user?.username ?? "Account"}
           </span>
-          <span className="block truncate text-[11px] text-faint">
+          <span className="block truncate text-[12px] text-faint">
             {user?.email}
           </span>
         </span>
@@ -79,7 +79,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <button
         type="button"
         onClick={() => logout("/")}
-        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[12px] text-faint transition-colors hover:bg-white/[0.03] hover:text-fg"
+        className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-[13px] text-faint transition-colors hover:bg-line/[0.03] hover:text-fg"
       >
         <LogOut className="h-3.5 w-3.5" />
         Sign out
@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-ink lg:grid lg:grid-cols-[232px_minmax(0,1fr)]">
-      <aside className="sticky top-0 hidden h-screen flex-col border-r border-white/[0.07] p-4 lg:flex">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-line/[0.07] bg-panel p-4 lg:flex">
         <div className="px-1.5">
           <Logo showBeta={false} />
         </div>
@@ -117,29 +117,29 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="mt-auto space-y-3">
-          <div className="flex items-center gap-2 px-2.5 font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
-            <span className="h-1.5 w-1.5 rounded-full bg-mint" />
-            GitHub connected workspace
+          <div className="flex items-center gap-2 px-2.5 text-[13px] text-faint">
+            <span className="h-1.5 w-1.5 rounded-full bg-success" />
+            GitHub connected
           </div>
           {account}
         </div>
       </aside>
 
       <div className="flex min-w-0 flex-col">
-        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/[0.07] bg-ink/85 px-4 py-3 backdrop-blur-xl lg:hidden">
+        <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line/[0.07] bg-ink/85 px-4 py-3 backdrop-blur-xl lg:hidden">
           <Logo showBeta={false} />
           <button
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="Open workspace menu"
-            className="grid h-9 w-9 place-items-center rounded-lg border border-white/[0.1] text-dim"
+            className="grid h-9 w-9 place-items-center rounded-lg border border-line/[0.1] text-dim"
           >
             <Menu className="h-4 w-4" />
           </button>
         </header>
 
         <main className="w-full flex-1 px-5 py-7 sm:px-8 sm:py-10 xl:px-12">
-          {children}
+          <div className="mx-auto max-w-[1280px]">{children}</div>
         </main>
       </div>
 
@@ -168,7 +168,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             />
           ))}
         </nav>
-        <div className="mt-5 border-t border-white/[0.07] pt-4">{account}</div>
+        <div className="mt-5 border-t border-line/[0.07] pt-4">{account}</div>
       </Sheet>
     </div>
   );

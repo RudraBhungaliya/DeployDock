@@ -15,10 +15,10 @@ export function ScrollProgress() {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] bg-white/[0.035]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[60] h-[2px] bg-line/[0.035]"
     >
       <motion.div
-        className="h-full origin-left bg-accent shadow-[0_0_10px_rgb(var(--accent)/0.55)]"
+        className="h-full origin-left bg-accent"
         style={{ scaleX: reduceMotion ? scrollYProgress : smoothProgress }}
       />
     </div>

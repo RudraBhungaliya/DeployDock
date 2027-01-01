@@ -13,7 +13,7 @@ function SignIn() {
       {error ? (
         <p
           role="alert"
-          className="rounded-md border border-danger/25 bg-danger/[0.07] px-3 py-3 text-[13px] text-danger"
+          className="rounded-md border border-danger/25 bg-danger/[0.07] px-3 py-3 text-[14px] text-danger"
         >
           {error === "session-expired"
             ? "Your session expired. Continue with GitHub to sign in again."
@@ -21,7 +21,7 @@ function SignIn() {
         </p>
       ) : null}
       <GitHubButton />
-      <p className="text-center text-[12px] leading-relaxed text-faint">
+      <p className="text-center text-[13px] leading-relaxed text-faint">
         DeployDock uses GitHub for sign-in and repository access. There is no
         separate password to create.
       </p>
@@ -38,7 +38,7 @@ export default function LoginPage() {
           New to DeployDock?{" "}
           <Link
             href="/register"
-            className="text-fg underline decoration-white/25 underline-offset-4 hover:decoration-fg"
+            className="text-fg underline decoration-line/25 underline-offset-4 hover:decoration-fg"
           >
             Get started
           </Link>
@@ -49,7 +49,7 @@ export default function LoginPage() {
         fallback={
           <div
             role="status"
-            className="h-20 animate-pulse rounded-lg bg-white/[0.03]"
+            className="h-20 animate-pulse rounded-lg bg-line/[0.03]"
           >
             Loading sign-in...
           </div>

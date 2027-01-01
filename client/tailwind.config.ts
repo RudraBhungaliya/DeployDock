@@ -16,9 +16,14 @@ const config: Config = {
         faint: "rgb(var(--faint) / <alpha-value>)",
         accent: "rgb(var(--accent) / <alpha-value>)",
         "accent-hover": "rgb(var(--accent-hover) / <alpha-value>)",
-        mint: "rgb(var(--mint) / <alpha-value>)",
+        success: "rgb(var(--success) / <alpha-value>)",
         warn: "rgb(var(--warn) / <alpha-value>)",
         danger: "rgb(var(--danger) / <alpha-value>)",
+      },
+      // Orange fills fail contrast as small text on white, so text uses a deeper shade.
+      textColor: {
+        accent: "rgb(var(--accent-text) / <alpha-value>)",
+        brand: "#ee5a20",
       },
       fontFamily: {
         sans: ["var(--font-sans)", "system-ui", "sans-serif"],
@@ -36,9 +41,7 @@ const config: Config = {
         "2xl": "1.125rem",
       },
       boxShadow: {
-        hairline: "inset 0 1px 0 0 rgb(255 255 255 / 0.05)",
-        lift: "0 20px 50px -24px rgb(0 0 0 / 0.9)",
-        glow: "0 0 0 1px rgb(var(--accent) / 0.35), 0 12px 40px -12px rgb(var(--accent) / 0.25)",
+        lift: "0 24px 60px -24px rgb(0 0 0 / 0.28)",
       },
       keyframes: {
         "marquee-x": {

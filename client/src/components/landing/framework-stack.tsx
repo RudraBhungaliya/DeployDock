@@ -4,12 +4,12 @@ import { useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 const frameworks = [
-  { name: "Next.js", slug: "nextdotjs", color: "#FFFFFF" },
-  { name: "React", slug: "react", color: "#61DAFB" },
-  { name: "Vite", slug: "vite", color: "#646CFF" },
-  { name: "Astro", slug: "astro", color: "#BC52EE" },
-  { name: "Vue", slug: "vuedotjs", color: "#4FC08D" },
-  { name: "Static HTML", slug: "html5", color: "#E34F26" },
+  { name: "Next.js", slug: "nextdotjs" },
+  { name: "React", slug: "react" },
+  { name: "Vite", slug: "vite" },
+  { name: "Astro", slug: "astro" },
+  { name: "Vue", slug: "vuedotjs" },
+  { name: "Static HTML", slug: "html5" },
 ];
 
 export function FrameworkStack() {
@@ -22,9 +22,9 @@ export function FrameworkStack() {
   return (
     <section
       aria-label="Supported frameworks"
-      className="relative border-y border-white/[0.07]"
+      className="relative border-y border-line/[0.07]"
     >
-      <div className="mx-auto flex w-full flex-col gap-5 px-5 py-7 sm:px-8 md:flex-row md:items-center md:gap-10">
+      <div className="mx-auto flex w-full max-w-[1240px] flex-col gap-5 px-5 py-7 sm:px-8 md:flex-row md:items-center md:gap-10">
         <p className="label-mono shrink-0 whitespace-nowrap md:w-[186px]">
           Frameworks supported
         </p>
@@ -62,7 +62,7 @@ export function FrameworkStack() {
                 className={`group relative flex h-[66px] min-w-[122px] flex-1 items-center gap-2.5 rounded-lg border px-3 text-left outline-none transition-colors motion-reduce:transition-none focus-visible:ring-2 focus-visible:ring-accent/70 ${
                   isActive
                     ? "border-accent/35 bg-accent/[0.07]"
-                    : "border-white/[0.08] bg-white/[0.02] hover:border-white/[0.16]"
+                    : "border-line/[0.08] bg-line/[0.02] hover:border-line/[0.16]"
                 }`}
               >
                 <span
@@ -71,7 +71,7 @@ export function FrameworkStack() {
                     isActive ? "scale-110" : "scale-100"
                   }`}
                   style={{
-                    backgroundColor: framework.color,
+                    backgroundColor: isActive ? "rgb(var(--accent))" : "rgb(var(--fg))",
                     maskImage: mask,
                     WebkitMaskImage: mask,
                     maskRepeat: "no-repeat",
@@ -83,7 +83,7 @@ export function FrameworkStack() {
                   }}
                 />
                 <span
-                  className={`whitespace-nowrap text-[12px] tracking-tight transition-colors duration-300 motion-reduce:transition-none ${
+                  className={`whitespace-nowrap text-[13px] tracking-tight transition-colors duration-300 motion-reduce:transition-none ${
                     isActive ? "text-fg" : "text-dim"
                   }`}
                 >

@@ -6,7 +6,7 @@ import { filterLog } from "@/lib/build-log";
 import { cn } from "@/lib/cn";
 
 const tool =
-  "inline-flex items-center gap-1.5 rounded border border-white/[0.1] px-2 py-1 font-mono text-[10px] text-faint transition-colors hover:text-fg";
+  "inline-flex items-center gap-1.5 rounded border border-line/[0.1] px-2 py-1 font-mono text-[11px] text-faint transition-colors hover:text-fg";
 
 export function ArchivedLog({ text, fileName }: { text: string; fileName: string }) {
   const [query, setQuery] = React.useState("");
@@ -36,7 +36,7 @@ export function ArchivedLog({ text, fileName }: { text: string; fileName: string
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.07] px-3.5 py-2">
+      <div className="flex flex-wrap items-center gap-2 border-b border-line/[0.07] px-3.5 py-2">
         <label className="flex min-w-[140px] flex-1 items-center gap-2 text-faint">
           <Search className="h-3 w-3 shrink-0" />
           <input
@@ -44,11 +44,11 @@ export function ArchivedLog({ text, fileName }: { text: string; fileName: string
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Filter lines"
             aria-label="Filter log lines"
-            className="h-6 w-full bg-transparent font-mono text-[11px] text-fg placeholder:text-faint focus:outline-none"
+            className="h-6 w-full bg-transparent font-mono text-[12px] text-fg placeholder:text-faint focus:outline-none"
           />
         </label>
         {search.trim() ? (
-          <span role="status" className="font-mono text-[10px] text-faint">
+          <span role="status" className="font-mono text-[11px] text-faint">
             {lines.length} {lines.length === 1 ? "line" : "lines"}
           </span>
         ) : null}
@@ -62,11 +62,11 @@ export function ArchivedLog({ text, fileName }: { text: string; fileName: string
         </button>
       </div>
       {copyError ? (
-        <p role="alert" className="border-b border-warn/20 px-3.5 py-2 text-[12px] text-warn">
+        <p role="alert" className="border-b border-warn/20 px-3.5 py-2 text-[13px] text-warn">
           Copying was blocked by the browser. Download the log instead.
         </p>
       ) : null}
-      <div className="max-h-[60vh] min-h-[280px] flex-1 overflow-y-auto bg-black/45 p-3.5 font-mono text-[11.5px] leading-[1.75]">
+      <div className="max-h-[60vh] min-h-[280px] flex-1 overflow-y-auto on-dark p-3.5 font-mono text-[12px] leading-[1.75]">
         {lines.length ? (
           lines.map((line) => (
             <div

@@ -43,27 +43,26 @@ export function Faq() {
   const [open, setOpen] = React.useState<number | null>(0);
 
   return (
-    <section id="faq" className="relative pb-20 pt-6 sm:pb-28 sm:pt-10">
-      <div className="mx-auto grid w-full gap-10 px-5 sm:px-8 md:grid-cols-[0.8fr_1.2fr]">
+    <section id="faq" className="relative border-t py-24 sm:py-32">
+      <div className="mx-auto grid w-full max-w-[1240px] gap-10 px-5 sm:px-8 md:grid-cols-[0.8fr_1.2fr]">
         <Reveal>
-          <p className="label-mono">04 / Questions</p>
-          <h2 className="mt-4 max-w-[16ch] text-[clamp(1.85rem,3.4vw,2.6rem)] font-medium leading-[1.05] tracking-[-0.035em]">
+          <h2 className="max-w-[16ch] text-[clamp(2.1rem,4vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.04em]">
             The things people ask before the first deploy.
           </h2>
-          <p className="mt-4 max-w-[32ch] text-[13px] leading-relaxed text-faint">
+          <p className="mt-4 max-w-[32ch] text-[14px] leading-relaxed text-faint">
             Still stuck? Open an issue or reach out. The pipeline details are
             documented in the repository.
           </p>
         </Reveal>
 
         <Reveal delay={0.08}>
-          <div className="border-t border-white/[0.08]">
+          <div className="border-t border-line/[0.08]">
             {items.map((item, index) => {
               const isOpen = open === index;
               return (
                 <div
                   key={item.question}
-                  className="border-b border-white/[0.08]"
+                  className="border-b border-line/[0.08]"
                 >
                   <button
                     type="button"
@@ -73,7 +72,7 @@ export function Faq() {
                   >
                     <span
                       className={cn(
-                        "text-[14px] leading-snug transition-colors duration-200",
+                        "text-[15px] leading-snug transition-colors duration-200",
                         isOpen ? "text-fg" : "text-dim group-hover:text-fg",
                       )}
                     >
@@ -95,7 +94,7 @@ export function Faq() {
                         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden"
                       >
-                        <p className="max-w-[62ch] pb-5 pr-8 text-[13px] leading-relaxed text-faint">
+                        <p className="max-w-[62ch] pb-5 pr-8 text-[14px] leading-relaxed text-faint">
                           {item.answer}
                         </p>
                       </motion.div>

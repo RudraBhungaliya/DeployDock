@@ -5,40 +5,34 @@ import { buttonStyles } from "@/components/ui/button";
 
 export function Cta() {
   return (
-    <section aria-labelledby="closing-title" className="border-t border-white/[0.07]">
-      <div className="mx-auto w-full px-5 py-14 sm:px-8 sm:py-20">
-        <Reveal y={10} className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
+    <section aria-labelledby="closing-title" className="bg-accent text-black">
+      <div className="mx-auto w-full max-w-[1240px] px-5 py-20 sm:px-8 sm:py-28">
+        <Reveal y={10} className="grid items-end gap-10 lg:grid-cols-[minmax(0,1fr)_auto] lg:gap-16">
           <div>
-            <p className="text-sm leading-6 text-dim">Ready when you are</p>
-            <h2 id="closing-title" className="mt-3 font-sans text-[clamp(1.875rem,3vw,2.5rem)] font-medium leading-[1.2] tracking-[-0.03em]">
+            <h2 id="closing-title" className="text-[clamp(2.5rem,6vw,5rem)] font-semibold leading-none tracking-[-0.045em]">
               Put it online tonight.
             </h2>
-            <p className="mt-4 max-w-[57ch] text-base leading-7 text-dim">
+            <p className="mt-6 max-w-[54ch] text-base font-medium leading-7">
               Connect GitHub, pick the folder that holds your app, and follow
               the build from the first install command to the final health
               check.
             </p>
           </div>
 
-          <div className="lg:max-w-[290px]">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-              <Link
-                href="/register"
-                className={buttonStyles("primary", "md", "group h-11 px-4")}
-              >
-                Start deploying
-                <ArrowUpRight className="h-4 w-4 transition-transform duration-300 ease-smooth group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-              </Link>
-              <Link
-                href="/login"
-                className="inline-flex min-h-11 items-center rounded text-sm font-medium text-dim transition-colors hover:text-fg"
-              >
-                Sign in
-              </Link>
-            </div>
-            <p className="mt-4 max-w-[36ch] text-[13px] leading-5 text-faint">
-              GitHub OAuth · private and public repositories
-            </p>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link
+              href="/register"
+              className={buttonStyles("primary", "lg", "group bg-black text-white hover:bg-black/80 focus-visible:outline-black")}
+            >
+              Start deploying
+              <ArrowUpRight className="h-4 w-4 transition-transform duration-300 ease-smooth group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+            </Link>
+            <Link
+              href="/login"
+              className="inline-flex min-h-11 items-center rounded text-[15px] font-semibold underline-offset-4 hover:underline focus-visible:outline-black"
+            >
+              Sign in
+            </Link>
           </div>
         </Reveal>
       </div>

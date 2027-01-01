@@ -34,13 +34,13 @@ export function MarketingNav() {
         className={cn(
           "fixed inset-x-0 top-0 z-50 transition-all duration-500 ease-smooth",
           scrolled
-            ? "border-b border-white/[0.07] bg-ink/80 backdrop-blur-xl"
+            ? "border-b border-line/[0.07] bg-ink/80 backdrop-blur-xl"
             : "border-b border-transparent bg-transparent",
         )}
       >
         <div
           className={cn(
-            "mx-auto flex w-full items-center justify-between px-5 transition-all duration-500 ease-smooth sm:px-8",
+            "mx-auto flex w-full max-w-[1240px] items-center justify-between px-5 transition-all duration-500 ease-smooth sm:px-8",
             scrolled ? "h-14" : "h-[72px]",
           )}
         >
@@ -54,7 +54,7 @@ export function MarketingNav() {
               <a
                 key={link.href}
                 href={link.href}
-                className="rounded-md px-3 py-2 text-[13px] text-dim transition-colors duration-200 hover:text-fg"
+                className="rounded-md px-3 py-2 text-[14px] font-medium text-dim transition-colors duration-200 hover:text-fg"
               >
                 {link.label}
               </a>
@@ -63,7 +63,7 @@ export function MarketingNav() {
 
           <div className="hidden items-center gap-2 md:flex">
             {loading ? (
-              <div className="h-8 w-40 animate-pulse rounded-lg bg-white/[0.04]" />
+              <div className="h-8 w-40 animate-pulse rounded-lg bg-line/[0.04]" />
             ) : user ? (
               <Link href="/dashboard" className={buttonStyles("primary", "sm")}>
                 Open dashboard
@@ -89,7 +89,7 @@ export function MarketingNav() {
             type="button"
             onClick={() => setMenuOpen(true)}
             aria-label="Open menu"
-            className="grid h-9 w-9 place-items-center rounded-lg border border-white/[0.1] text-dim md:hidden"
+            className="grid h-9 w-9 place-items-center rounded-lg border border-line/[0.1] text-dim md:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
@@ -107,7 +107,7 @@ export function MarketingNav() {
               key={link.href}
               href={link.href}
               onClick={() => setMenuOpen(false)}
-              className="border-b border-white/[0.06] py-3.5 text-[15px] text-dim"
+              className="border-b border-line/[0.06] py-3.5 text-[16px] text-dim"
             >
               {link.label}
             </a>

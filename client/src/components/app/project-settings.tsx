@@ -23,21 +23,21 @@ import {
 import { cn } from "@/lib/cn";
 import { environmentIssue, validSourcePath } from "@/lib/deployment-form";
 
-const mono = "font-mono text-[12px]";
+const mono = "font-mono text-[13px]";
 
 function Section({ title, description, danger, children }: { title: string; description: string; danger?: boolean; children: React.ReactNode }) {
   return (
-    <section className={cn("rounded-xl border bg-panel/60 p-5", danger ? "border-danger/25" : "border-white/[0.08]")}>
-      <h2 className="text-[15px] font-medium">{title}</h2>
-      <p className="mt-1 text-[12.5px] leading-relaxed text-faint">{description}</p>
+    <section className={cn("rounded-xl border bg-panel/60 p-5", danger ? "border-danger/25" : "border-line/[0.08]")}>
+      <h2 className="text-[16px] font-medium">{title}</h2>
+      <p className="mt-1 text-[13px] leading-relaxed text-faint">{description}</p>
       <div className="mt-5">{children}</div>
     </section>
   );
 }
 
 function Outcome({ error, saved }: { error: string; saved: boolean }) {
-  if (error) return <p role="alert" className="text-[12.5px] text-danger">{error}</p>;
-  return <p role="status" className="text-[12.5px] text-mint">{saved ? "Saved. Redeploy to use the new values." : ""}</p>;
+  if (error) return <p role="alert" className="text-[13px] text-danger">{error}</p>;
+  return <p role="status" className="text-[13px] text-success">{saved ? "Saved. Redeploy to use the new values." : ""}</p>;
 }
 
 const formFrom = (project: Project) => ({
@@ -115,7 +115,7 @@ function BuildSettings({ project, onSaved }: { project: Project; onSaved: (proje
             <Input {...field("sourceDir")} placeholder="apps/web" className={mono} />
           </Field>
           <Field label="Deployment target" htmlFor="setting-deploymentTarget">
-            <select {...field("deploymentTarget")} className="h-10 w-full rounded-lg border border-white/[0.09] bg-panel px-3 text-[13px] text-fg">
+            <select {...field("deploymentTarget")} className="h-10 w-full rounded-lg border border-line/[0.16] bg-ink px-3 text-[14px] text-fg">
               <option value="auto">Automatic</option>
               <option value="nextjs-web">Next.js Web Function</option>
               <option value="nodejs-web">Node.js server</option>
@@ -187,16 +187,16 @@ function EnvironmentSettings({ project, onSaved }: { project: Project; onSaved: 
   return (
     <Section title="Environment variables" description="Available to the build and the running server. Saved values are never shown again; enter a new value to replace one.">
       <form onSubmit={(event) => void save(event)} className="space-y-2">
-        {keys.length === 0 && rows.length === 0 ? <p className="text-[12.5px] text-faint">No variables are set.</p> : null}
+        {keys.length === 0 && rows.length === 0 ? <p className="text-[13px] text-faint">No variables are set.</p> : null}
         {keys.map((key) => {
           const removing = removed.includes(key);
           const replacing = additions.some((row) => row.key.trim() === key);
           return (
-            <div key={key} className="flex items-center gap-2 rounded-lg border border-white/[0.07] px-3 py-1.5">
-              <span className={cn("min-w-0 flex-1 truncate font-mono text-[12px]", removing ? "text-faint line-through" : "text-fg")}>{key}</span>
-              <span className="font-mono text-[10px] text-faint">{removing ? "will be removed" : replacing ? "will be replaced" : "••••••••"}</span>
+            <div key={key} className="flex items-center gap-2 rounded-lg border border-line/[0.07] px-3 py-1.5">
+              <span className={cn("min-w-0 flex-1 truncate font-mono text-[13px]", removing ? "text-faint line-through" : "text-fg")}>{key}</span>
+              <span className="font-mono text-[11px] text-faint">{removing ? "will be removed" : replacing ? "will be replaced" : "••••••••"}</span>
               {!removing && !replacing ? (
-                <button type="button" className="px-2 py-1 text-[12px] text-dim hover:text-fg" aria-label={`Replace ${key}`} onClick={() => setRows((current) => [...current, { key, value: "" }])}>
+                <button type="button" className="px-2 py-1 text-[13px] text-dim hover:text-fg" aria-label={`Replace ${key}`} onClick={() => setRows((current) => [...current, { key, value: "" }])}>
                   Replace
                 </button>
               ) : null}
@@ -219,7 +219,7 @@ function EnvironmentSettings({ project, onSaved }: { project: Project; onSaved: 
           <div key={index} className="flex gap-2">
             <Input value={row.key} onChange={(event) => edit(index, { key: event.target.value })} placeholder="NAME" aria-label={`New variable ${index + 1} name`} autoCapitalize="none" spellCheck={false} className={mono} />
             <Input value={row.value} type="password" onChange={(event) => edit(index, { value: event.target.value })} placeholder="value" autoComplete="new-password" aria-label={`New variable ${index + 1} value`} className={mono} />
-            <button type="button" aria-label={`Discard new variable ${index + 1}`} onClick={() => setRows((current) => current.filter((_, position) => position !== index))} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-white/[0.09] text-faint hover:text-danger">
+            <button type="button" aria-label={`Discard new variable ${index + 1}`} onClick={() => setRows((current) => current.filter((_, position) => position !== index))} className="grid h-10 w-10 shrink-0 place-items-center rounded-lg border border-line/[0.09] text-faint hover:text-danger">
               <Trash2 className="h-3.5 w-3.5" />
             </button>
           </div>
@@ -253,11 +253,11 @@ function PreviewSettings({ project, onSaved }: { project: Project; onSaved: (pro
   return (
     <Section title="Branch previews" description={`Builds every push to branches other than ${project.branch || "main"} at its own address, with the same environment variables. The live site does not change. Deleting a branch removes its previews.`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[12.5px] text-dim">{project.previewBranches ? "Previews are on." : "Previews are off."}</p>
+        <p className="text-[13px] text-dim">{project.previewBranches ? "Previews are on." : "Previews are off."}</p>
         <Button variant="secondary" size="sm" loading={busy} onClick={() => void toggle()}>{project.previewBranches ? "Turn off previews" : "Turn on previews"}</Button>
       </div>
-      {!project.githubInstallationId ? <p className="mt-2 text-[12px] text-faint">Connect the repository first. Previews start from GitHub pushes.</p> : null}
-      {error ? <p role="alert" className="mt-2 text-[12.5px] text-danger">{error}</p> : null}
+      {!project.githubInstallationId ? <p className="mt-2 text-[13px] text-faint">Connect the repository first. Previews start from GitHub pushes.</p> : null}
+      {error ? <p role="alert" className="mt-2 text-[13px] text-danger">{error}</p> : null}
     </Section>
   );
 }
@@ -269,7 +269,7 @@ function DnsRecord({ type, name, value }: { type: string; name: string; value: s
     window.setTimeout(() => setCopied(false), 1600);
   }).catch(() => {});
   return (
-    <div className="grid grid-cols-[48px_minmax(0,1fr)_32px] items-center gap-2 font-mono text-[11.5px]">
+    <div className="grid grid-cols-[48px_minmax(0,1fr)_32px] items-center gap-2 font-mono text-[12px]">
       <span className="text-faint">{type}</span>
       <span className="min-w-0">
         <span className="block break-all text-dim">{name}</span>
@@ -331,10 +331,10 @@ function DomainSettings({ slug }: { slug: string }) {
       {state?.domains.length ? (
         <ul className="mb-4 space-y-2">
           {state.domains.map((domain) => (
-            <li key={domain.name} className="rounded-lg border border-white/[0.07] p-3">
+            <li key={domain.name} className="rounded-lg border border-line/[0.07] p-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="min-w-0 flex-1 break-all font-mono text-[12.5px]">{domain.name}</span>
-                <span className={cn("text-[11.5px]", domain.verifiedAt ? "text-mint" : "text-warn")}>{domain.verifiedAt ? "Verified" : "Waiting for DNS"}</span>
+                <span className="min-w-0 flex-1 break-all font-mono text-[13px]">{domain.name}</span>
+                <span className={cn("text-[12px]", domain.verifiedAt ? "text-success" : "text-warn")}>{domain.verifiedAt ? "Verified" : "Waiting for DNS"}</span>
                 {!domain.verifiedAt ? (
                   <Button variant="secondary" size="sm" loading={busy === `verify:${domain.name}`} disabled={Boolean(busy)} onClick={() => void run(`verify:${domain.name}`, async () => {
                     const next = await verifyDomain(slug, domain.name);
@@ -347,8 +347,8 @@ function DomainSettings({ slug }: { slug: string }) {
                 })}>Remove</Button>
               </div>
               {!domain.verifiedAt ? (
-                <div className="mt-3 space-y-2 border-t border-white/[0.07] pt-3">
-                  <p className="text-[12px] text-faint">Add both records at your DNS provider, then select Verify. A root domain needs a provider that supports ALIAS or CNAME flattening.</p>
+                <div className="mt-3 space-y-2 border-t border-line/[0.07] pt-3">
+                  <p className="text-[13px] text-faint">Add both records at your DNS provider, then select Verify. A root domain needs a provider that supports ALIAS or CNAME flattening.</p>
                   <DnsRecord type="TXT" name={domain.record.name} value={domain.record.value} />
                   {target ? <DnsRecord type="CNAME" name={domain.name} value={target} /> : null}
                 </div>
@@ -362,10 +362,10 @@ function DomainSettings({ slug }: { slug: string }) {
           <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="www.example.com" aria-label="Domain" autoCapitalize="none" spellCheck={false} className={mono} />
           <Button type="submit" size="sm" className="h-10 shrink-0" loading={busy === "add"} disabled={!name.trim() || Boolean(busy)}>Add domain</Button>
         </form>
-      ) : state ? <p className="text-[12.5px] text-faint">Custom domains are not enabled on this installation.</p>
-        : !error ? <p className="text-[12.5px] text-faint">Loading domains…</p> : null}
+      ) : state ? <p className="text-[13px] text-faint">Custom domains are not enabled on this installation.</p>
+        : !error ? <p className="text-[13px] text-faint">Loading domains…</p> : null}
       {error ? (
-        <p role="alert" className="mt-3 text-[12.5px] text-danger">
+        <p role="alert" className="mt-3 text-[13px] text-danger">
           {error} {!state ? <button type="button" className="underline" onClick={() => void load()}>Retry</button> : null}
         </p>
       ) : null}

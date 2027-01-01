@@ -23,7 +23,7 @@ export function Field({
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={htmlFor} className="text-[13px] font-medium text-fg/90">
+        <label htmlFor={htmlFor} className="text-[14px] font-medium text-fg/90">
           {label}
           {optional ? <span className="ml-1.5 text-2xs font-normal text-faint">optional</span> : null}
         </label>
@@ -40,17 +40,17 @@ export function Field({
 }
 
 const inputBase =
-  "w-full rounded-lg border bg-white/[0.03] px-3 text-sm text-fg placeholder:text-faint/80 transition-colors duration-200 hover:border-white/[0.14] focus:border-white/25 focus:bg-white/[0.05] focus:outline-none disabled:opacity-50";
+  "w-full rounded-lg border bg-ink px-3 text-sm text-fg placeholder:text-faint transition-colors duration-200 hover:border-line/30 focus:border-accent focus:outline-none disabled:opacity-50";
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(
   function Input({ className, ...props }, ref) {
-    return <input ref={ref} className={cn(inputBase, "h-10 border-white/[0.09]", className)} {...props} />;
+    return <input ref={ref} className={cn(inputBase, "h-10 border-line/[0.16]", className)} {...props} />;
   }
 );
 
 export const Textarea = React.forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
   function Textarea({ className, ...props }, ref) {
-    return <textarea ref={ref} className={cn(inputBase, "min-h-24 border-white/[0.09] py-2", className)} {...props} />;
+    return <textarea ref={ref} className={cn(inputBase, "min-h-24 border-line/[0.16] py-2", className)} {...props} />;
   }
 );
 
@@ -67,12 +67,12 @@ export function SuffixInput({
         {...props}
         className={cn(
           inputBase,
-          "h-10 border-white/[0.09] pr-32 font-mono text-[13px]",
+          "h-10 border-line/[0.16] pr-32 font-mono text-[14px]",
           invalid && "border-danger/60",
           className
         )}
       />
-      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[11px] text-faint">
+      <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-[12px] text-faint">
         {suffix}
       </span>
     </div>

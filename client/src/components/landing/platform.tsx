@@ -24,7 +24,7 @@ import styles from "./platform.module.css";
 function ConsoleVisual() {
   const lines = [
     { stage: "install", text: "added 412 packages in 8.2s", tone: "dim" },
-    { stage: "build", text: "compiled successfully", tone: "mint" },
+    { stage: "build", text: "compiled successfully", tone: "success" },
     {
       stage: "upload",
       text: "148 objects → s3://deploydock-outputs",
@@ -38,25 +38,25 @@ function ConsoleVisual() {
   ];
 
   return (
-    <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-black/45">
-      <div className="flex items-center justify-between border-b border-white/[0.06] px-3 py-2">
-        <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+    <div className="overflow-hidden rounded-lg border border-line/[0.07] on-dark">
+      <div className="flex items-center justify-between border-b border-line/[0.06] px-3 py-2">
+        <span className="text-[13px] text-faint">
           build output
         </span>
-        <span className="flex items-center gap-1.5 font-mono text-[10px] text-mint">
-          <span className="h-1 w-1 rounded-full bg-mint" /> streaming
+        <span className="flex items-center gap-1.5 font-mono text-[11px] text-success">
+          <span className="h-1 w-1 rounded-full bg-success" /> streaming
         </span>
       </div>
-      <div className="space-y-1.5 p-3 font-mono text-[11px] leading-relaxed">
+      <div className="space-y-1.5 p-3 font-mono text-[12px] leading-relaxed">
         {lines.map((line) => (
           <div key={line.stage} className="flex gap-2.5">
-            <span className="w-[46px] shrink-0 text-white/20">
+            <span className="w-[46px] shrink-0 text-faint">
               {line.stage}
             </span>
             <span
               className={cn(
                 "min-w-0 truncate",
-                line.tone === "mint" && "text-mint",
+                line.tone === "success" && "text-success",
                 line.tone === "accent" && "text-accent",
                 line.tone === "dim" && "text-dim",
               )}
@@ -72,12 +72,12 @@ function ConsoleVisual() {
 
 function RequestVisual() {
   return (
-    <div className="overflow-hidden rounded-lg border border-white/[0.07] bg-black/45 p-3 font-mono text-[11px] leading-relaxed">
+    <div className="overflow-hidden rounded-lg border border-line/[0.07] on-dark p-3 font-mono text-[12px] leading-relaxed">
       <div className="flex gap-2">
         <span className="text-accent">POST</span>
         <span className="text-dim">/projects</span>
       </div>
-      <div className="mt-1.5 text-white/30">{"{"}</div>
+      <div className="mt-1.5 text-faint">{"{"}</div>
       <div className="pl-3 text-dim">
         <span className="text-faint">&quot;gitURL&quot;</span>:{" "}
         <span className="text-fg/80">
@@ -93,7 +93,7 @@ function RequestVisual() {
         <span className="text-faint">&quot;branch&quot;</span>:{" "}
         <span className="text-fg/80">&quot;main&quot;</span>
       </div>
-      <div className="text-white/30">{"}"}</div>
+      <div className="text-faint">{"}"}</div>
     </div>
   );
 }
@@ -107,27 +107,27 @@ function PipelineVisual() {
   ];
 
   return (
-    <div className="relative overflow-hidden rounded-lg border border-white/[0.07] bg-black/40 p-4">
+    <div className="relative overflow-hidden rounded-lg border border-line/[0.07] on-dark p-4">
       <div className="flex items-center justify-between gap-1">
         {nodes.map((node, index) => (
           <div key={node.label} className="flex flex-1 items-center gap-1">
             <div className="flex min-w-0 flex-col items-center gap-1.5 text-center">
-              <span className="flex h-7 items-center justify-center rounded-md border border-white/[0.1] bg-white/[0.03] px-2 font-mono text-[9px] uppercase tracking-[0.06em] text-dim">
+              <span className="flex h-7 items-center justify-center rounded-md border border-line/[0.1] bg-line/[0.03] px-2 text-[13px] text-dim">
                 {node.label}
               </span>
-              <span className="font-mono text-[9px] uppercase tracking-[0.1em] text-faint">
+              <span className="text-[13px] text-faint">
                 {node.detail}
               </span>
             </div>
             {index < nodes.length - 1 ? (
-              <div className="relative mx-1 h-px flex-1 bg-white/[0.09]">
+              <div className="relative mx-1 h-px flex-1 bg-line/[0.09]">
                 <span className="absolute -top-[2px] left-0 h-[5px] w-[5px] rounded-full bg-accent/70 animate-sweep" />
               </div>
             ) : null}
           </div>
         ))}
       </div>
-      <p className="mt-4 border-t border-white/[0.06] pt-3 font-mono text-[10px] text-faint">
+      <p className="mt-4 border-t border-line/[0.06] pt-3 font-mono text-[11px] text-faint">
         ephemeral task · terminates after upload
       </p>
     </div>
@@ -136,7 +136,7 @@ function PipelineVisual() {
 
 function FailureVisual() {
   return (
-    <div className="rounded-lg border border-danger/20 bg-danger/[0.05] p-3 font-mono text-[11px] leading-relaxed">
+    <div className="rounded-lg border border-danger/20 bg-danger/[0.05] p-3 font-mono text-[12px] leading-relaxed">
       <p className="text-danger">error: build exited with code 1</p>
       <p className="mt-1 text-dim">src/app/page.tsx:42: type mismatch</p>
       <p className="mt-2 text-faint">logs archived · replay anytime</p>
@@ -146,23 +146,23 @@ function FailureVisual() {
 
 function DomainsVisual() {
   const rows = [
-    { host: "storefront", state: "ready", tone: "mint" as const },
+    { host: "storefront", state: "ready", tone: "success" as const },
     { host: "docs-site", state: "building", tone: "accent" as const },
-    { host: "landing-v2", state: "ready", tone: "mint" as const },
+    { host: "landing-v2", state: "ready", tone: "success" as const },
   ];
   return (
     <div className="space-y-1.5">
       {rows.map((row) => (
         <div
           key={row.host}
-          className="flex items-center gap-2 rounded-md border border-white/[0.06] bg-black/35 px-2.5 py-1.5 font-mono text-[10.5px]"
+          className="flex items-center gap-2 rounded-md border border-line/[0.06] on-dark px-2.5 py-1.5 font-mono text-[12px]"
         >
-          <Lock className="h-2.5 w-2.5 text-white/25" />
+          <Lock className="h-2.5 w-2.5 text-faint" />
           <span className="truncate text-dim">{row.host}.deploydock.dev</span>
           <span
             className={cn(
               "ml-auto shrink-0",
-              row.tone === "mint" ? "text-mint" : "text-accent",
+              row.tone === "success" ? "text-success" : "text-accent",
             )}
           >
             {row.state}
@@ -175,13 +175,13 @@ function DomainsVisual() {
 
 function WebhookVisual() {
   return (
-    <div className="space-y-2 rounded-lg border border-white/[0.07] bg-black/40 p-3">
-      <div className="flex items-center gap-2 font-mono text-[10.5px]">
+    <div className="space-y-2 rounded-lg border border-line/[0.07] on-dark p-3">
+      <div className="flex items-center gap-2 font-mono text-[12px]">
         <Webhook className="h-3 w-3 text-faint" />
         <span className="text-dim">push · main</span>
-        <span className="ml-auto text-mint">200</span>
+        <span className="ml-auto text-success">200</span>
       </div>
-      <div className="flex items-center gap-2 border-t border-white/[0.06] pt-2 font-mono text-[10.5px] text-faint">
+      <div className="flex items-center gap-2 border-t border-line/[0.06] pt-2 font-mono text-[12px] text-faint">
         <GitCommitHorizontal className="h-3 w-3" />
         a91f2c4
         <ArrowRight className="h-3 w-3" />
@@ -199,16 +199,16 @@ function FrameworkVisual() {
         <span
           key={item}
           className={cn(
-            "inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[10px]",
+            "inline-flex items-center gap-1 rounded border px-2 py-1 font-mono text-[11px]",
             item === "next.js"
               ? "border-accent/25 bg-accent/[0.07] text-accent"
-              : "border-white/[0.08] text-faint",
+              : "border-line/[0.08] text-faint",
           )}
         >
           {item === "next.js" ? <Triangle className="h-2 w-2" /> : null}
           {item}
           {item === "next.js" ? (
-            <span className="ml-0.5 text-[8px] uppercase tracking-[0.1em]">
+            <span className="ml-0.5 text-[11px] uppercase tracking-[0.1em]">
               detected
             </span>
           ) : null}
@@ -293,10 +293,10 @@ function FeatureVisual({ index }: { index: number }) {
             <Icon size={18} strokeWidth={1.5} />
           </span>
           <div>
-            <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-faint">
+            <p className="text-[13px] text-faint">
               DeployDock / {feature.id}
             </p>
-            <p className="mt-1 text-[14px] text-fg">{feature.label}</p>
+            <p className="mt-1 text-[15px] text-fg">{feature.label}</p>
           </div>
         </div>
         <Visual />
@@ -401,18 +401,17 @@ export function Platform() {
     <section
       id="platform"
       aria-labelledby="platform-title"
-      className="relative py-20 sm:py-28"
+      className="relative py-24 sm:py-32"
     >
-      <div className="mx-auto w-full px-5 sm:px-8">
-        <div className="grid gap-6 border-b border-white/[0.07] pb-9 md:grid-cols-[1fr_0.9fr] md:items-end">
+      <div className="mx-auto w-full max-w-[1240px] px-5 sm:px-8">
+        <div className="grid gap-6 border-b border-line/[0.07] pb-9 md:grid-cols-[1fr_0.9fr] md:items-end">
           <div>
-            <p className="label-mono">02 / Platform</p>
             <h2
               id="platform-title"
-              className="mt-4 max-w-[22ch] text-[clamp(1.85rem,3.4vw,2.6rem)] font-medium leading-[1.05] tracking-[-0.035em]"
+              className="max-w-[22ch] text-[clamp(2.1rem,4vw,3.25rem)] font-semibold leading-[1.05] tracking-[-0.04em]"
             >
-              Everything between <span className="text-dim">git push</span> and
-              a green URL.
+              Everything between <span className="text-accent">git push</span> and
+              a live URL.
             </h2>
           </div>
           <p className="max-w-[42ch] text-sm leading-relaxed text-dim md:justify-self-end">
@@ -431,7 +430,7 @@ export function Platform() {
                 }}
                 data-platform-feature={item.id}
                 className={cn(
-                  "relative border-b border-white/[0.08] py-7 first:pt-0 lg:py-8",
+                  "relative border-b border-line/[0.08] py-7 first:pt-0 lg:py-8",
                   styles.feature,
                 )}
               >
@@ -439,7 +438,7 @@ export function Platform() {
                   <span
                     aria-hidden="true"
                     className={cn(
-                      "mt-1 font-mono text-[11px] transition-colors motion-reduce:transition-none",
+                      "mt-1 font-mono text-[12px] transition-colors motion-reduce:transition-none",
                       active === index ? "text-accent" : "text-faint",
                     )}
                   >
@@ -466,14 +465,14 @@ export function Platform() {
                         {item.title}
                       </span>
                     </h3>
-                    <p className="mt-2.5 max-w-[44ch] text-[13px] leading-[1.8] text-dim">
+                    <p className="mt-2.5 max-w-[44ch] text-[14px] leading-[1.8] text-dim">
                       {item.body}
                     </p>
                   </div>
                 </div>
                 <div
                   aria-hidden="true"
-                  className="mt-5 overflow-hidden rounded-xl border border-white/[0.07] bg-panel/60 lg:hidden"
+                  className="mt-5 overflow-hidden rounded-xl border border-line/[0.07] bg-panel/60 lg:hidden"
                 >
                   <FeatureVisual index={index} />
                 </div>
@@ -493,17 +492,17 @@ export function Platform() {
             aria-label={`${feature.title} illustration`}
             className={cn("hidden min-w-0 lg:block", styles.stage)}
           >
-            <div className="overflow-hidden rounded-2xl border border-white/[0.1] bg-panel shadow-[0_20px_80px_-40px_rgba(0,0,0,0.8)]">
+            <div className="overflow-hidden rounded-2xl border border-line/[0.1] bg-panel shadow-lift">
               <div
                 aria-hidden="true"
-                className="flex h-11 items-center justify-between border-b border-white/[0.07] px-5"
+                className="flex h-11 items-center justify-between border-b border-line/[0.07] px-5"
               >
                 <span className="flex gap-1.5">
-                  <i className="h-[5px] w-[5px] rounded-full bg-white/25" />
-                  <i className="h-[5px] w-[5px] rounded-full bg-white/15" />
-                  <i className="h-[5px] w-[5px] rounded-full bg-white/10" />
+                  <i className="h-[5px] w-[5px] rounded-full bg-line/25" />
+                  <i className="h-[5px] w-[5px] rounded-full bg-line/15" />
+                  <i className="h-[5px] w-[5px] rounded-full bg-line/10" />
                 </span>
-                <span className="font-mono text-[9px] uppercase tracking-[0.14em] text-faint">
+                <span className="text-[13px] text-faint">
                   Platform preview
                 </span>
                 <span className="h-1.5 w-1.5 rounded-full bg-accent" />
@@ -525,12 +524,12 @@ export function Platform() {
                   </motion.div>
                 </AnimatePresence>
               </div>
-              <div className="flex min-h-[66px] items-center justify-between gap-4 border-t border-white/[0.07] px-5 py-3">
+              <div className="flex min-h-[66px] items-center justify-between gap-4 border-t border-line/[0.07] px-5 py-3">
                 <div className="min-w-0">
-                  <p className="truncate text-[12px] text-dim">
+                  <p className="truncate text-[13px] text-dim">
                     {feature.title}
                   </p>
-                  <p className="mt-1 font-mono text-[9px] tracking-[0.12em] text-faint">
+                  <p className="mt-1 font-mono text-[11px] tracking-[0.12em] text-faint">
                     {String(active + 1).padStart(2, "0")} / 07
                   </p>
                 </div>
@@ -543,7 +542,7 @@ export function Platform() {
                         (active + features.length - 1) % features.length,
                       )
                     }
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.1] text-dim transition-colors hover:border-white/25 hover:text-fg"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-line/[0.1] text-dim transition-colors hover:border-line/25 hover:text-fg"
                   >
                     <ArrowLeft size={14} />
                   </button>
@@ -553,20 +552,20 @@ export function Platform() {
                     onClick={() =>
                       selectFeature((active + 1) % features.length)
                     }
-                    className="grid h-8 w-8 place-items-center rounded-lg border border-white/[0.1] text-dim transition-colors hover:border-white/25 hover:text-fg"
+                    className="grid h-8 w-8 place-items-center rounded-lg border border-line/[0.1] text-dim transition-colors hover:border-line/25 hover:text-fg"
                   >
                     <ArrowRight size={14} />
                   </button>
                 </div>
               </div>
             </div>
-            <p className="mt-4 text-center font-mono text-[9px] uppercase tracking-[0.12em] text-faint">
+            <p className="mt-4 text-center text-[13px] text-faint">
               Scroll to explore · select any feature
             </p>
           </aside>
         </div>
 
-        <ul className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-white/[0.07] pt-5">
+        <ul className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-line/[0.07] pt-5">
           {[
             "GitHub sign-in",
             "Live build logs",
@@ -575,7 +574,7 @@ export function Platform() {
           ].map((item) => (
             <li
               key={item}
-              className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.14em] text-faint"
+              className="flex items-center gap-2 text-[13px] text-faint"
             >
               <Check className="h-3 w-3 text-accent" />
               {item}

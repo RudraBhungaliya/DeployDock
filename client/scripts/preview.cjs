@@ -74,7 +74,7 @@ async function main() {
         "Content-Type": "text/html; charset=utf-8",
       });
       return res.end(
-        `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeployDock preview</title><body style="margin:0;background:#080808;color:#f5f5f5;font:16px system-ui;display:grid;place-items:center;min-height:100vh"><main style="padding:32px;max-width:640px"><p style="color:#ff8a3d">LOCAL UI PREVIEW</p><h1>${project?.currentDeployment ? escapeHtml(slug) + " is ready." : "This sample site is not ready yet."}</h1><p>This page simulates a deployed website. No AWS resources were created.</p><a style="color:#ff8a3d" href="/project/${encodeURIComponent(slug)}">Back to deployment logs</a></main></body></html>`,
+        `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DeployDock preview</title><body style="margin:0;background:#fff;color:#0a0a0a;font:16px system-ui;display:grid;place-items:center;min-height:100vh"><main style="padding:32px;max-width:640px"><p style="color:#be3e0c">LOCAL UI PREVIEW</p><h1>${project?.currentDeployment ? escapeHtml(slug) + " is ready." : "This sample site is not ready yet."}</h1><p>This page simulates a deployed website. No AWS resources were created.</p><a style="color:#be3e0c" href="/project/${encodeURIComponent(slug)}">Back to deployment logs</a></main></body></html>`,
       );
     }
     return handler(req, res);

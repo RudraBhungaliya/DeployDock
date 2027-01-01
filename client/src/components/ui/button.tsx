@@ -5,23 +5,23 @@ type Variant = "primary" | "secondary" | "ghost" | "outline" | "danger";
 type Size = "sm" | "md" | "lg" | "icon";
 
 const base =
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-[background,color,border-color,transform,box-shadow] duration-200 ease-smooth disabled:pointer-events-none disabled:opacity-45 active:translate-y-px select-none";
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg font-semibold transition-[background,color,border-color,transform,box-shadow] duration-200 ease-smooth disabled:pointer-events-none disabled:opacity-45 active:translate-y-px select-none";
 
 const variants: Record<Variant, string> = {
   primary:
-    "bg-accent text-ink hover:bg-accent-hover shadow-[0_1px_0_0_rgba(255,255,255,0.25)_inset]",
+    "bg-accent text-black hover:bg-accent-hover",
   secondary:
-    "bg-raised text-fg border border-white/[0.09] hover:border-white/20 hover:bg-hover",
-  ghost: "text-dim hover:text-fg hover:bg-white/[0.05]",
+    "bg-raised text-fg border border-line/[0.09] hover:border-line/20 hover:bg-hover",
+  ghost: "text-dim hover:text-fg hover:bg-line/[0.05]",
   outline:
-    "border border-white/[0.12] text-fg hover:border-white/30 hover:bg-white/[0.04]",
+    "border border-line/[0.12] text-fg hover:border-line/30 hover:bg-line/[0.04]",
   danger: "bg-danger/15 text-danger border border-danger/30 hover:bg-danger/25",
 };
 
 const sizes: Record<Size, string> = {
-  sm: "h-8 px-3 text-[13px]",
+  sm: "h-8 px-3 text-[14px]",
   md: "h-10 px-4 text-sm",
-  lg: "h-12 px-5 text-[15px]",
+  lg: "h-12 px-5 text-[16px]",
   icon: "h-9 w-9",
 };
 

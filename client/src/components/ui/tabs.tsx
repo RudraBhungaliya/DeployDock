@@ -20,7 +20,7 @@ export function SegmentedTabs<T extends string>({
     <div
       role="tablist"
       className={cn(
-        "inline-flex w-full items-center gap-1 rounded-lg border border-white/[0.08] bg-white/[0.02] p-1",
+        "inline-flex w-full items-center gap-1 rounded-lg border border-line/[0.08] bg-line/[0.02] p-1",
         className
       )}
     >
@@ -35,7 +35,7 @@ export function SegmentedTabs<T extends string>({
             aria-selected={active}
             onClick={() => onChange(option.value)}
             className={cn(
-              "relative flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors duration-200 sm:px-3",
+              "relative flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[14px] font-medium transition-colors duration-200 sm:px-3",
               active ? "text-ink" : "text-dim hover:text-fg"
             )}
           >
@@ -43,7 +43,7 @@ export function SegmentedTabs<T extends string>({
               <motion.span
                 layoutId={`${idPrefix}-indicator`}
                 transition={{ type: "spring", stiffness: 420, damping: 34 }}
-                className="absolute inset-0 rounded-md bg-accent"
+                className="absolute inset-0 rounded-md bg-fg"
               />
             ) : null}
             <span className="relative z-10 flex items-center gap-2">
